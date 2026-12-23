@@ -20,12 +20,14 @@ function lastEventBefore({ events, balances }: Replay, elapsedMs: number) {
 export function useReplay(replay: Replay | undefined, onEnd: (() => void) | undefined) {
   const stage = useRef<HTMLDivElement>(null);
   const reducedMotion = useReducedMotion();
-  const [reachedMs, setReachedMs] = useState(END);
+  const [clockMs, setClockMs] = useState(END);
   const [hasReplay, setHasReplay] = useState(false);
   if (hasReplay !== (replay !== undefined)) {
     setHasReplay(replay !== undefined);
-    setReachedMs(replay === undefined || reducedMotion ? END : 0);
+    setClockMs(reducedMotion ? END : 0);
   }
+  // A frame may be drawn while React still prepares the page without the replay. Its time arrives afterwards and means nothing.
+  const reachedMs = hasReplay ? clockMs : END;
   const isPlaying = reachedMs !== END;
 
   const show = useEffectEvent((elapsedMs: number) => {
@@ -33,7 +35,7 @@ export function useReplay(replay: Replay | undefined, onEnd: (() => void) | unde
       return;
     }
     stage.current?.style.setProperty("--elapsed", String(elapsedMs));
-    setReachedMs(elapsedMs < replay.durationMs ? lastEventBefore(replay, elapsedMs) : END);
+    setClockMs(elapsedMs < replay.durationMs ? lastEventBefore(replay, elapsedMs) : END);
   });
   const end = useEffectEvent(() => onEnd?.());
 

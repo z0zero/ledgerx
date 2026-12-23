@@ -1,4 +1,6 @@
+import { startTransition } from "react";
 import { act, render, screen } from "@testing-library/react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TransferFlow } from "@/components/transfer-flow/transfer-flow";
 import type { FlowLane, Replay } from "@/components/transfer-flow/types";
@@ -100,6 +102,13 @@ describe("what a screen reader gets", () => {
   });
 });
 
+/** Takes several milliseconds to render, like the many small parts of a page do together. */
+function Slow() {
+  const until = performance.now() + 4;
+  while (performance.now() < until);
+  return null;
+}
+
 describe("a replay", () => {
   const replay: Replay = {
     durationMs: 900,
@@ -170,6 +179,32 @@ describe("a replay", () => {
     render(<TransferFlow {...finished} state="finished" replay={replay} onReplayEnd={onReplayEnd} />);
     expect(shown()).toEqual(end);
     expect(onReplayEnd).toHaveBeenCalledOnce();
+  });
+
+  it("stays over when a frame is drawn while React prepares the page without it", async () => {
+    vi.useRealTimers();
+    // Without act React works like in a browser, in slices with frames in between.
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", false);
+    const frames = vi.spyOn(globalThis, "requestAnimationFrame");
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    const slow = Array.from({ length: 25 }, (_, index) => <Slow key={index} />);
+
+    root.render(<TransferFlow {...finished} state="finished" replay={{ ...replay, durationMs: 60_000 }} />);
+    await vi.waitFor(() => expect(frames.mock.calls.length).toBeGreaterThan(2));
+    startTransition(() =>
+      root.render(
+        <>
+          <TransferFlow {...finished} state="finished" />
+          {slow}
+          The next page
+        </>,
+      ),
+    );
+    await screen.findByText("The next page");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(shown()).toEqual(end);
+    root.unmount();
   });
 
   it("stops when somebody leaves the page", () => {
