@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.z0zero.ledgerx.ledger.ReconciliationReport.Check;
 import io.github.z0zero.ledgerx.ledger.ReconciliationReport.CheckCode;
+import io.github.z0zero.ledgerx.shared.Ids;
 import io.github.z0zero.ledgerx.testsupport.ApiUser;
 import io.github.z0zero.ledgerx.testsupport.Concurrently;
 import io.github.z0zero.ledgerx.testsupport.IntegrationTest;
@@ -25,12 +26,14 @@ class ReconciliationIT extends IntegrationTest {
     TransactionTemplate inTransaction;
 
     ApiUser user;
+    RawLedger ledger;
     UUID source;
     UUID destination;
 
     @BeforeEach
     void openWallets() {
         user = newUser();
+        ledger = new RawLedger(jdbc, user);
         source = user.openWallet("Source", 1_000_000);
         destination = user.openWallet("Destination", 1_000_000);
     }
@@ -70,24 +73,35 @@ class ReconciliationIT extends IntegrationTest {
 
     @Test
     void detectsATransactionWithoutItsEntries() {
-        ReconciliationReport report = inTransaction.execute(status -> {
-            status.setRollbackOnly();
-            jdbc.sql("""
-                            insert into ledger_transaction
-                                   (id, workspace_id, type, status, amount, currency, debit_account_id, credit_account_id,
-                                    initiated_by, request_id, created_at)
-                            values (gen_random_uuid(), :workspace, 'TRANSFER', 'POSTED', 10, 'IDR', :source, :destination,
-                                    :user, 'req_test', now())
-                            """)
-                    .param("workspace", user.workspaceId())
-                    .param("source", source)
-                    .param("destination", destination)
-                    .param("user", user.id())
-                    .update();
-            return reconciliation.run(user.workspaceId());
-        });
+        assertOnlyFailure(
+                CheckCode.TRANSACTIONS_BALANCED, () -> ledger.insertTransaction(Ids.next(), 10, source, destination));
+    }
 
-        assertThat(results(report)).containsEntry(CheckCode.TRANSACTIONS_BALANCED, false);
+    /** All sums are correct, but the money went to another wallet than the transaction says. */
+    @Test
+    void detectsEntriesOnAnotherAccount() {
+        UUID elsewhere = user.openWallet("Elsewhere");
+
+        assertOnlyFailure(CheckCode.TRANSACTIONS_BALANCED, () -> {
+            UUID transaction = Ids.next();
+            ledger.insertTransaction(transaction, 10, source, destination);
+            ledger.insertEntry(transaction, source, "DEBIT", 10, 999_990);
+            ledger.insertEntry(transaction, elsewhere, "CREDIT", 10, 10);
+            ledger.setBalance(source, 999_990);
+            ledger.setBalance(elsewhere, 10);
+        });
+    }
+
+    @Test
+    void detectsARunningBalanceThatWasInterrupted() {
+        assertOnlyFailure(CheckCode.BALANCES_MATCH_ENTRIES, () -> {
+            UUID transaction = Ids.next();
+            ledger.insertTransaction(transaction, 10, source, destination);
+            ledger.insertEntry(transaction, source, "DEBIT", 10, 999_000);
+            ledger.insertEntry(transaction, destination, "CREDIT", 10, 1_000_010);
+            ledger.setBalance(source, 999_990);
+            ledger.setBalance(destination, 1_000_010);
+        });
     }
 
     /** Without a single snapshot, a transfer that commits between two queries would look like a discrepancy. */
@@ -109,6 +123,21 @@ class ReconciliationIT extends IntegrationTest {
         });
 
         assertThat(balanced).containsOnly(true);
+    }
+
+    /** The triggers of the database would refuse these rows at the end of the transaction, so it is never committed. */
+    private void assertOnlyFailure(CheckCode expected, Runnable writes) {
+        ReconciliationReport report = inTransaction.execute(status -> {
+            status.setRollbackOnly();
+            writes.run();
+            return reconciliation.run(user.workspaceId());
+        });
+
+        assertThat(report.balanced()).isFalse();
+        assertThat(report.checks())
+                .filteredOn(check -> !check.passed())
+                .extracting(Check::code)
+                .containsExactly(expected);
     }
 
     private static Map<CheckCode, Boolean> results(ReconciliationReport report) {

@@ -25,9 +25,9 @@ public record ReconciliationReport(
         List<Discrepancy> discrepancies) {
 
     public enum CheckCode {
-        /** Every posted transaction has one debit and one credit of its amount, declined ones have no entries. */
+        /** Every posted transaction has a debit and a credit of its amount on its accounts, declined ones have no entries. */
         TRANSACTIONS_BALANCED,
-        /** Every stored balance equals the sum of the account's entries. */
+        /** Stored balances, and the balance after each entry, equal the sum of the entries up to that point. */
         BALANCES_MATCH_ENTRIES,
         /** Total debits equal total credits, and all wallets together equal the funds that entered the system. */
         BOOKS_CLOSED,

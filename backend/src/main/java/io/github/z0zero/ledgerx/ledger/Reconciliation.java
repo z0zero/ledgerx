@@ -26,7 +26,13 @@ public class Reconciliation {
     }
 
     private record AccountTotals(
-            AccountRef account, long storedBalance, long entries, long debits, long credits, long lowestBalance) {
+            AccountRef account,
+            long storedBalance,
+            long entries,
+            long debits,
+            long credits,
+            long lowestBalance,
+            boolean continuous) {
 
         long derivedBalance() {
             return account.kind().increasesWith(Direction.DEBIT) ? debits - credits : credits - debits;
@@ -61,7 +67,9 @@ public class Reconciliation {
 
         List<Check> checks = List.of(
                 new Check(CheckCode.TRANSACTIONS_BALANCED, transactions.balanced() == transactions.all()),
-                new Check(CheckCode.BALANCES_MATCH_ENTRIES, discrepancies.isEmpty()),
+                new Check(
+                        CheckCode.BALANCES_MATCH_ENTRIES,
+                        discrepancies.isEmpty() && accounts.stream().allMatch(AccountTotals::continuous)),
                 new Check(CheckCode.BOOKS_CLOSED, debits == credits && wallets == funding),
                 new Check(CheckCode.NO_NEGATIVE_BALANCES, accounts.stream().allMatch(AccountTotals::neverNegative)));
         return new ReconciliationReport(
@@ -85,9 +93,15 @@ public class Reconciliation {
                                count(e.id) as entries,
                                coalesce(sum(e.amount) filter (where e.direction = 'DEBIT'), 0) as debits,
                                coalesce(sum(e.amount) filter (where e.direction = 'CREDIT'), 0) as credits,
-                               coalesce(min(e.balance_after), 0) as lowest_balance
+                               coalesce(min(e.balance_after), 0) as lowest_balance,
+                               coalesce(bool_and(e.balance_after = e.derived_balance), true) as continuous
                           from ledger_account a
-                          left join ledger_entry e on e.account_id = a.id
+                          left join (select entry.*,
+                                            sum(balance_change(owner.kind, entry.direction, entry.amount))
+                                                over (partition by entry.account_id order by entry.id) as derived_balance
+                                       from ledger_entry entry
+                                       join ledger_account owner on owner.id = entry.account_id
+                                      where owner.workspace_id = :workspaceId) e on e.account_id = a.id
                          where a.workspace_id = :workspaceId
                          group by a.id
                          order by a.created_at, a.id
@@ -102,7 +116,8 @@ public class Reconciliation {
                         row.getLong("entries"),
                         row.getLong("debits"),
                         row.getLong("credits"),
-                        row.getLong("lowest_balance")))
+                        row.getLong("lowest_balance"),
+                        row.getBoolean("continuous")))
                 .list();
     }
 
@@ -114,8 +129,10 @@ public class Reconciliation {
                                    or (status = 'DECLINED' and entries = 0)) as balanced_transactions
                           from (select t.status, t.amount,
                                        count(e.id) as entries,
-                                       sum(e.amount) filter (where e.direction = 'DEBIT') as debits,
-                                       sum(e.amount) filter (where e.direction = 'CREDIT') as credits
+                                       sum(e.amount) filter (
+                                           where e.direction = 'DEBIT' and e.account_id = t.debit_account_id) as debits,
+                                       sum(e.amount) filter (
+                                           where e.direction = 'CREDIT' and e.account_id = t.credit_account_id) as credits
                                   from ledger_transaction t
                                   left join ledger_entry e on e.transaction_id = t.id
                                  where t.workspace_id = :workspaceId
