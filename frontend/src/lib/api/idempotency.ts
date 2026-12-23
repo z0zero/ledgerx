@@ -18,8 +18,13 @@ export interface Attempt {
   isRepetition: boolean;
 }
 
-interface OpenPayment<Payment> {
+export interface OpenPayment<Payment> {
   payment: Payment;
+  /** When the last attempt was sent. */
+  sentAt: string;
+}
+
+interface Entry<Payment> extends OpenPayment<Payment> {
   idempotencyKey: string;
   /** Somebody has decided to make another payment instead. */
   isSetAside: boolean;
@@ -31,14 +36,15 @@ interface OpenPayment<Payment> {
  * loaded again.
  */
 export class OpenPayments<Payment extends object> {
-  readonly #entries = new Map<string, OpenPayment<Payment>>();
+  readonly #entries = new Map<string, Entry<Payment>>();
 
   /** To be called for every request. */
   begin(payment: Payment): Attempt {
     const content = JSON.stringify(payment);
     const open = this.#entries.get(content);
     const idempotencyKey = open?.idempotencyKey ?? createKey();
-    this.#entries.set(content, { payment, idempotencyKey, isSetAside: false });
+    const sentAt = new Date().toISOString();
+    this.#entries.set(content, { payment, sentAt, idempotencyKey, isSetAside: false });
     return { idempotencyKey, isRepetition: open !== undefined };
   }
 
@@ -56,9 +62,10 @@ export class OpenPayments<Payment extends object> {
   }
 
   /** The one to try again before any other payment is made. */
-  find(isWanted: (payment: Payment) => boolean) {
-    return [...this.#entries.values()].findLast(({ payment, isSetAside }) => !isSetAside && isWanted(payment))
-      ?.payment;
+  find(isWanted: (payment: Payment) => boolean): OpenPayment<Payment> | undefined {
+    return [...this.#entries.values()].findLast(
+      ({ payment, isSetAside }) => !isSetAside && isWanted(payment),
+    );
   }
 
   /** What loading the application again does. */

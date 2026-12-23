@@ -1,34 +1,35 @@
 import { ApiError, describeError } from "@/lib/api/client";
 import { isOutcomeUnknown } from "@/lib/api/idempotency";
+import { formatTime } from "@/lib/format";
 
 export type Movement = "transfer" | "topUp";
 
-const texts: Record<Movement, { unanswered: string; unseen: string; safeToRepeat: string }> = {
+const texts: Record<Movement, { unclear: string; safeToRepeat: string }> = {
   transfer: {
-    unanswered: "LedgerX did not answer, so this transfer may or may not have gone through.",
-    unseen: "This transfer may or may not have gone through.",
+    unclear: "so this transfer may or may not have gone through.",
     safeToRepeat: "It is safe to try again: the money cannot move twice.",
   },
   topUp: {
-    unanswered: "LedgerX did not answer, so the funds may or may not have been added.",
-    unseen: "These funds may or may not have been added.",
+    unclear: "so the funds may or may not have been added.",
     safeToRepeat: "It is safe to try again: they cannot be added twice.",
   },
 };
 
 /**
- * Why nobody can say that the money was moved. There is no error if somebody has left before the answer, or comes back later. When
- * the money may have moved, the user has to know that another attempt does no harm. The promise holds because `OpenPayments` knows
- * the payment again, and because the form cannot be changed until then.
+ * Why there is no good news. When the money may have moved all the same, the user has to know that another attempt does no harm.
+ * That promise holds because `OpenPayments` recognizes the payment, and because nobody can change it in the locked form.
  */
-export function describeMoneyFailure(error: Error | null, movement: Movement) {
-  const { unanswered, unseen, safeToRepeat } = texts[movement];
-  if (!error) {
-    return `${unseen} ${safeToRepeat}`;
-  }
+export function describeMoneyFailure(error: Error, movement: Movement) {
+  const { unclear, safeToRepeat } = texts[movement];
   const { detail } = describeError(error);
   if (!isOutcomeUnknown(error)) {
     return detail;
   }
-  return `${error instanceof ApiError ? detail : unanswered} ${safeToRepeat}`;
+  return `${error instanceof ApiError ? detail : `LedgerX did not answer, ${unclear}`} ${safeToRepeat}`;
+}
+
+/** For somebody who opens the form and finds an earlier payment in it, whose outcome nobody has seen. */
+export function describeOpenPayment(sentAt: string, movement: Movement) {
+  const { unclear, safeToRepeat } = texts[movement];
+  return `Your attempt from ${formatTime(sentAt)} got no answer, ${unclear} ${safeToRepeat}`;
 }

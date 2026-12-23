@@ -375,7 +375,7 @@ it("offers a top-up without an answer again, but only for the same wallet", asyn
   await press("Add funds to Wallet A");
   expect(amount()).toHaveValue("50.000");
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "These funds may or may not have been added. It is safe to try again: they cannot be added twice.",
+    /^Your attempt from .* got no answer, so the funds may or may not have been added\. It is safe to try again: they cannot be added twice\.$/,
   );
 
   await press("New amount");
@@ -573,7 +573,7 @@ describe("a transfer", () => {
 
     await press("Transfer");
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "This transfer may or may not have gone through. It is safe to try again: the money cannot move twice.",
+      /^Your attempt from .* got no answer, so this transfer may or may not have gone through\. It is safe to try again: the money cannot move twice\.$/,
     );
     await userEvent.type(note(), " in March");
     expect([amount(), note()].map((field) => (field as HTMLInputElement).value)).toEqual(["25.000", "Rent"]);

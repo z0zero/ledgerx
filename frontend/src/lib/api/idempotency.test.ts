@@ -69,10 +69,10 @@ describe("open payments", () => {
     open.begin(RENT);
     open.begin(TRAIN);
 
-    expect(open.find(anyOf)).toEqual(TRAIN);
-    expect(open.find(({ amount }) => amount === RENT.amount)).toEqual(RENT);
+    expect(open.find(anyOf)?.payment).toEqual(TRAIN);
+    expect(open.find(({ amount }) => amount === RENT.amount)?.payment).toEqual(RENT);
     open.settle(TRAIN);
-    expect(open.find(anyOf)).toEqual(RENT);
+    expect(open.find(anyOf)?.payment).toEqual(RENT);
     open.settle(RENT);
     expect(open.find(anyOf)).toBeUndefined();
   });
@@ -84,7 +84,16 @@ describe("open payments", () => {
     expect(open.find(anyOf)).toBeUndefined();
     expect(open.begin(RENT)).toEqual({ idempotencyKey: key, isRepetition: true });
     // Somebody has sent it after all.
-    expect(open.find(anyOf)).toEqual(RENT);
+    expect(open.find(anyOf)?.payment).toEqual(RENT);
+  });
+
+  it("know when they were sent the last time", () => {
+    vi.useFakeTimers({ now: new Date("2026-01-01T10:00:00Z") });
+    open.begin(RENT);
+    vi.setSystemTime(new Date("2026-01-01T10:05:00Z"));
+    open.begin(RENT);
+
+    expect(open.find(anyOf)?.sentAt).toBe("2026-01-01T10:05:00.000Z");
   });
 
   it("have valid keys on pages without a secure origin", () => {

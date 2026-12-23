@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { NavigationType, useBlocker, useNavigation } from "react-router";
 import { toast } from "sonner";
-import { describeMoneyFailure, type Movement } from "@/features/wallets/money-failure";
+import { describeMoneyFailure, describeOpenPayment, type Movement } from "@/features/wallets/money-failure";
 import { isOutcomeUnknown, type OpenPayments } from "@/lib/api/idempotency";
 import type { TransferResult } from "@/lib/api/mutations";
 import { useForm, type Parsed } from "@/lib/hooks/use-form";
@@ -36,12 +36,12 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input extends 
   const { isLeaving, isStaying } = useAnswerBeforeLeaving(payment);
   const navigation = useNavigation();
   /** What was sent without getting a clear answer. */
-  const [unanswered, setUnanswered] = useState(() => openPayments.find(belongsHere));
-  const isUnclear = unanswered !== undefined;
+  const [open, setOpen] = useState(() => openPayments.find(belongsHere));
+  const isUnclear = open !== undefined;
   const [round, setRound] = useState(1);
   const { draft, change, restart, errors, failure, formProps } = useForm({
-    initial: unanswered ? draftOf(unanswered) : initial,
-    parse: (values) => (unanswered ? { input: unanswered } : parse(values)),
+    initial: open ? draftOf(open.payment) : initial,
+    parse: (values) => (open ? { input: open.payment } : parse(values)),
     onSubmit: submit,
     error: payment.error,
     fieldOf: { BALANCE_LIMIT_EXCEEDED: "amount" },
@@ -73,16 +73,16 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input extends 
           send(input);
           return;
         }
-        setUnanswered(undefined);
+        setOpen(undefined);
         restart(next(draft));
       },
       onError: (error) => {
         if (isOutcomeUnknown(error)) {
-          setUnanswered(input);
+          setOpen(openPayments.find((sent) => sent === input));
           return;
         }
         openPayments.settle(input);
-        setUnanswered(undefined);
+        setOpen(undefined);
       },
     });
   }
@@ -92,16 +92,22 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input extends 
     if (payment.isPending) {
       return;
     }
-    if (unanswered) {
-      openPayments.setAside(unanswered);
+    if (open) {
+      openPayments.setAside(open.payment);
     }
     payment.reset();
-    setUnanswered(undefined);
-    restart(unanswered ? initial : next(draft));
+    setOpen(undefined);
+    restart(open ? initial : next(draft));
     setRound((current) => current + 1);
   }
 
-  const hasFailed = failure !== null || (isUnclear && !payment.isPending);
+  function describeProblem() {
+    if (failure) {
+      return describeMoneyFailure(failure, movement);
+    }
+    return open && !payment.isPending ? describeOpenPayment(open.sentAt, movement) : undefined;
+  }
+
   return {
     draft,
     change: (changes: Partial<Draft>) => {
@@ -123,7 +129,7 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input extends 
       formId: formProps.id,
       pending: payment.isPending,
       isLeaving,
-      problem: hasFailed ? describeMoneyFailure(failure, movement) : undefined,
+      problem: describeProblem(),
     },
   };
 }

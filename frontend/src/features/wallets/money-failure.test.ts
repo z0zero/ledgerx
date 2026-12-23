@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
-import { describeMoneyFailure } from "@/features/wallets/money-failure";
+import { describeMoneyFailure, describeOpenPayment } from "@/features/wallets/money-failure";
 import { ApiError, BackendUnreachableError } from "@/lib/api/client";
 import type { ErrorCode } from "@/lib/api/types";
+import { formatTime } from "@/lib/format";
 
 const answer = (status: number, code: ErrorCode) =>
   new ApiError({
@@ -30,9 +31,11 @@ it("also promises it when the server failed halfway", () => {
   );
 });
 
-it("promises it without a reason to somebody who comes back later", () => {
-  expect(describeMoneyFailure(null, "transfer")).toBe(
-    "This transfer may or may not have gone through. It is safe to try again: the money cannot move twice.",
+it("tells somebody who comes back later which attempt this is about", () => {
+  const sentAt = "2026-01-01T10:00:00Z";
+
+  expect(describeOpenPayment(sentAt, "transfer")).toBe(
+    `Your attempt from ${formatTime(sentAt)} got no answer, so this transfer may or may not have gone through. It is safe to try again: the money cannot move twice.`,
   );
 });
 
