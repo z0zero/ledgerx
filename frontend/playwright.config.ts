@@ -2,13 +2,16 @@ import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = process.env.LEDGERX_URL ?? "http://localhost:3000";
 
+const LIMITS = "**/limits.spec.ts";
+const SCREENSHOTS = "**/screenshots/**";
+
 /** Runs against the complete application, for example started with `docker compose up --build`. */
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
-  // The sandbox runs at most three simulations at a time.
+  // More would get in each other's way, because one address may run two simulations at a time.
   workers: 3,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
@@ -17,7 +20,13 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 1024 } } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    {
+      name: "desktop",
+      testIgnore: [LIMITS, SCREENSHOTS],
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 1024 } },
+    },
+    { name: "mobile", testIgnore: [LIMITS, SCREENSHOTS], use: { ...devices["Pixel 7"] } },
+    // Comes last, because all tests share the limits of one address.
+    { name: "limits", testMatch: LIMITS, dependencies: ["desktop", "mobile"] },
   ],
 });

@@ -18,7 +18,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "generate:api": "openapi-typescript ../docs/api/openapi.json --output src/lib/api/schema.d.ts --alphabetize"
+    "generate:api": "openapi-typescript ../docs/api/openapi.json --output src/lib/api/schema.d.ts --alphabetize",
+    "screenshots": "playwright test --config playwright.screenshots.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "5.3.1",
@@ -61,5 +62,8 @@
     "typescript-eslint": "8.77.0",
     "vite": "8.4.5",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "playwright-core": "1.63.0"
   }
 }

@@ -1,0 +1,55 @@
+import { expect, test } from "@playwright/test";
+import { choose, panel, valueOf, visit } from "./support";
+
+test("open a wallet, add funds, transfer, and see an overdraft declined", async ({ page }) => {
+  await visit(page, "/wallets");
+
+  await page.getByRole("button", { name: "New wallet" }).click();
+  const creation = panel(page, "New wallet");
+  await creation.getByRole("textbox", { name: "Name" }).fill("Holiday savings");
+  await creation.getByRole("button", { name: "Create wallet" }).click();
+  await expect(page.getByRole("link", { name: /Holiday savings/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Add funds to Holiday savings" }).click();
+  const funding = panel(page, "Add funds");
+  await funding.getByRole("textbox", { name: "Amount" }).fill("50000");
+  await funding.getByRole("button", { name: "Add funds" }).click();
+  await expect(funding.getByText("Funds added")).toBeVisible();
+  await funding.getByRole("button", { name: "Close" }).click();
+  await expect(valueOf(page, "Total wallet funds")).toContainText("Rp150.000");
+
+  await page.getByRole("button", { name: "Transfer", exact: true }).click();
+  const transfer = panel(page, "Transfer");
+  await choose(transfer, page, "From", /Holiday savings/);
+  await choose(transfer, page, "To", /Wallet B/);
+  await transfer.getByRole("textbox", { name: "Amount" }).fill("20000");
+  await transfer.getByRole("textbox", { name: "Note" }).fill("Train ticket");
+  await transfer.getByRole("button", { name: "Transfer", exact: true }).click();
+  await expect(transfer.getByText("Transfer completed")).toBeVisible();
+
+  await transfer.getByRole("button", { name: "New transfer" }).click();
+  await choose(transfer, page, "From", /Holiday savings/);
+  await choose(transfer, page, "To", /Wallet B/);
+  await transfer.getByRole("textbox", { name: "Amount" }).fill("40000");
+  await transfer.getByRole("button", { name: "Transfer", exact: true }).click();
+  await expect(transfer.getByText("Transfer declined")).toBeVisible();
+  await expect(transfer.getByText(/Rp30\.000/)).toBeVisible();
+  await transfer.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("link", { name: /Holiday savings/ }).click();
+  const history = page.getByRole("table", { name: /Holiday savings/ });
+  await expect(history.getByRole("row", { name: /Declined/ })).toContainText("Rp40.000");
+  await expect(history.getByRole("row", { name: /Train ticket/ })).toContainText("\u2212Rp20.000");
+  await expect(history.getByRole("row", { name: /\+Rp50\.000/ })).toBeVisible();
+  await expect(valueOf(page, "Total wallet funds")).toContainText("Rp150.000");
+});
+
+test("a wallet name can be used only once", async ({ page }) => {
+  await visit(page, "/wallets");
+  await page.getByRole("button", { name: "New wallet" }).click();
+  const creation = panel(page, "New wallet");
+  await creation.getByRole("textbox", { name: "Name" }).fill("wallet a");
+  await creation.getByRole("button", { name: "Create wallet" }).click();
+
+  await expect(creation.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "true");
+});
