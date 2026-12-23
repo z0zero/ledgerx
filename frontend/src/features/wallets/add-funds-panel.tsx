@@ -3,13 +3,12 @@ import { MoneyField } from "@/components/form-field";
 import { SidePanel } from "@/components/side-panel";
 import { Button } from "@/components/ui/button";
 import { FormFooter } from "@/features/wallets/form-footer";
-import { describeMoneyFailure } from "@/features/wallets/money-failure";
 import { Outcome, OutcomeFooter } from "@/features/wallets/outcome";
+import { usePaymentForm } from "@/features/wallets/use-payment-form";
 import { parseTopUp, type TopUpDraft } from "@/features/wallets/wallet-forms";
-import type { TopUp, useTopUp } from "@/lib/api/mutations";
+import type { useTopUp } from "@/lib/api/mutations";
 import type { Transaction, Wallet } from "@/lib/api/types";
 import { formatRupiah, formatSignedRupiah } from "@/lib/format";
-import { useForm } from "@/lib/hooks/use-form";
 
 const EMPTY: TopUpDraft = { amount: null };
 const QUICK_AMOUNTS = [50_000, 100_000, 500_000];
@@ -21,17 +20,13 @@ interface AddFundsPanelProps {
 }
 
 export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
-  const { draft, change, restart, errors, failure, formProps } = useForm({
+  const { draft, change, errors, isUnclear, formProps, footerProps } = usePaymentForm({
+    movement: "topUp",
+    payment: topUp,
     initial: EMPTY,
     parse: (values) => parseTopUp(wallet.id, values),
-    onSubmit: submit,
-    error: topUp.error,
-    fieldOf: { BALANCE_LIMIT_EXCEEDED: "amount" },
+    next: () => EMPTY,
   });
-
-  function submit(input: TopUp) {
-    topUp.mutate(input, { onSuccess: () => restart(EMPTY) });
-  }
 
   if (topUp.data) {
     return (
@@ -50,20 +45,13 @@ export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
       title="Add funds"
       subtitle={wallet.name}
       onClose={onClose}
-      footer={
-        <FormFooter
-          formId={formProps.id}
-          action="Add funds"
-          pending={topUp.isPending}
-          problem={failure ? describeMoneyFailure(failure, "topUp") : undefined}
-          onCancel={onClose}
-        />
-      }
+      footer={<FormFooter {...footerProps} action="Add funds" onCancel={onClose} />}
     >
       <form {...formProps} className="grid gap-4">
         <MoneyField
           label="Amount"
           value={draft.amount}
+          readOnly={isUnclear}
           onChange={(amount) => change({ amount })}
           error={errors.amount}
         />
@@ -74,6 +62,7 @@ export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
               variant="outline"
               size="compact"
               aria-pressed={draft.amount === amount}
+              disabled={isUnclear}
               onClick={() => change({ amount })}
               className="px-1 text-small tabular-nums aria-pressed:border-link aria-pressed:text-link aria-pressed:inset-ring aria-pressed:inset-ring-link"
             >

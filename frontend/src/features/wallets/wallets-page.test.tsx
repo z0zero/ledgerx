@@ -292,21 +292,62 @@ describe("a transfer", () => {
     expect(server.callsOf(TRANSFER)).toHaveLength(1);
   });
 
-  it("keeps the form and its key until the outcome is known, even if the panel was closed", async () => {
+  it("without an answer can only be repeated as it is, because another one would move the money again", async () => {
     const { server } = await visit("/wallets", {
-      [TRANSFER]: [noConnection(), noConnection(), json(posted, { status: 201 })],
+      [TRANSFER]: [noConnection(), json(posted, { status: 201 })],
     });
     await fillIn("25000");
     await send();
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "It is safe to try again: the money cannot move twice.",
     );
-    expect(amount()).toHaveValue("25.000");
 
+    await userEvent.type(amount(), "0");
+    await userEvent.type(screen.getByRole("textbox", { name: "Note (optional)" }), "Rent");
+    expect(screen.getByRole("combobox", { name: "From" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "To" })).toBeDisabled();
+    await press("Try again");
+
+    expect(await screen.findByText("Transfer completed")).toBeVisible();
+    const [first, repeated] = server.callsOf(TRANSFER);
+    expect(await repeated?.text()).toBe(await first?.text());
+    expect(keysOf(server.callsOf(TRANSFER))[1]).toBe(keysOf(server.callsOf(TRANSFER))[0]);
+  });
+
+  it("cannot be changed while it is on its way", async () => {
+    const { reply, release } = heldBack(noConnection());
+    await visit("/wallets", { [TRANSFER]: reply });
+    await fillIn("25000");
     await send();
+    await userEvent.type(amount(), "0");
+    release();
+
+    await screen.findByRole("alert");
+    expect(amount()).toHaveValue("25.000");
+  });
+
+  it("can be changed again after a clear refusal", async () => {
+    await visit("/wallets", { [TRANSFER]: [noConnection(), problem(422, "BALANCE_LIMIT_EXCEEDED")] });
+    await fillIn("25000");
+    await send();
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(amount()).toHaveAccessibleDescription("Detail from the server."));
+    await userEvent.type(amount(), "{Backspace}");
+    expect(amount()).toHaveValue("2.500");
+    expect(panel("Transfer").getByRole("button", { name: "Cancel" })).toBeVisible();
+  });
+
+  it("keeps its key until the outcome is known, even if the panel was closed", async () => {
+    const { server } = await visit("/wallets", {
+      [TRANSFER]: [noConnection(), noConnection(), json(posted, { status: 201 })],
+    });
+    await fillIn("25000");
+    await send();
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await waitFor(() => expect(server.callsOf(TRANSFER)).toHaveLength(2));
     await screen.findByRole("alert");
-    await press("Close");
+    await userEvent.click(screen.getByText("Close"));
     await fillIn("25000");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await send();

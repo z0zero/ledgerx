@@ -140,12 +140,6 @@ export function MoneyField({ label, hint, error, value, onChange, className, ...
     <FormField label={label} hint={hint} error={error}>
       {(ids) => (
         <div className="relative">
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-4.75 flex items-center text-subtitle"
-          >
-            Rp
-          </span>
           <Input
             {...ids}
             {...props}
@@ -155,8 +149,14 @@ export function MoneyField({ label, hint, error, value, onChange, className, ...
             onChange={handleChange}
             onPaste={handlePaste}
             onBlur={() => setDraft(null)}
-            className={cn("pl-18 tabular-nums", className)}
+            className={cn("peer pl-18 tabular-nums", className)}
           />
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 left-4.75 flex items-center text-subtitle peer-read-only:opacity-50"
+          >
+            Rp
+          </span>
         </div>
       )}
     </FormField>

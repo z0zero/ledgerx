@@ -5,13 +5,12 @@ import { SidePanel } from "@/components/side-panel";
 import { TransferFlow } from "@/components/transfer-flow/transfer-flow";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormFooter } from "@/features/wallets/form-footer";
-import { describeMoneyFailure } from "@/features/wallets/money-failure";
 import { Outcome, OutcomeFooter } from "@/features/wallets/outcome";
+import { usePaymentForm } from "@/features/wallets/use-payment-form";
 import { newTransfer, parseTransfer, withSource } from "@/features/wallets/wallet-forms";
-import type { Transfer, TransferResult, useTransfer } from "@/lib/api/mutations";
+import type { TransferResult, useTransfer } from "@/lib/api/mutations";
 import type { Rupiah, Transaction, Uuid, Wallet } from "@/lib/api/types";
 import { formatRupiah } from "@/lib/format";
-import { useForm } from "@/lib/hooks/use-form";
 
 interface TransferPanelProps {
   wallets: Wallet[];
@@ -23,17 +22,13 @@ interface TransferPanelProps {
 
 export function TransferPanel({ wallets, source, transfer, onClose }: TransferPanelProps) {
   const [isRepeated, setIsRepeated] = useState(false);
-  const { draft, change, restart, errors, failure, formProps } = useForm({
+  const { draft, change, errors, isUnclear, formProps, footerProps } = usePaymentForm({
+    movement: "transfer",
+    payment: transfer,
     initial: newTransfer(source, wallets),
     parse: parseTransfer,
-    onSubmit: submit,
-    error: transfer.error,
-    fieldOf: { BALANCE_LIMIT_EXCEEDED: "amount" },
+    next: (sent) => ({ ...sent, amount: null, note: "" }),
   });
-
-  function submit(input: Transfer) {
-    transfer.mutate(input, { onSuccess: () => restart({ ...draft, amount: null, note: "" }) });
-  }
 
   function repeat() {
     transfer.reset();
@@ -62,21 +57,14 @@ export function TransferPanel({ wallets, source, transfer, onClose }: TransferPa
     <SidePanel
       title="Transfer"
       onClose={onClose}
-      footer={
-        <FormFooter
-          formId={formProps.id}
-          action="Transfer"
-          pending={transfer.isPending}
-          problem={failure ? describeMoneyFailure(failure, "transfer") : undefined}
-          onCancel={onClose}
-        />
-      }
+      footer={<FormFooter {...footerProps} action="Transfer" onCancel={onClose} />}
     >
       <form {...formProps} className="grid gap-6">
         <WalletSelect
           label="From"
           wallets={wallets}
           value={draft.sourceWalletId}
+          disabled={isUnclear}
           onChange={(id) => change(withSource(draft, id))}
           error={errors.sourceWalletId}
         />
@@ -84,6 +72,7 @@ export function TransferPanel({ wallets, source, transfer, onClose }: TransferPa
           label="To"
           wallets={wallets.filter(({ id }) => id !== draft.sourceWalletId)}
           value={draft.destinationWalletId}
+          disabled={isUnclear}
           onChange={(id) => change({ destinationWalletId: id })}
           error={errors.destinationWalletId}
         />
@@ -91,8 +80,13 @@ export function TransferPanel({ wallets, source, transfer, onClose }: TransferPa
           label="Amount"
           // Between the same wallets again, so only the amount is missing.
           autoFocus={isRepeated}
-          hint={available !== undefined && <AvailableHint amount={draft.amount} available={available} />}
+          // The balance may already be the one after this transfer.
+          hint={
+            available !== undefined &&
+            !isUnclear && <AvailableHint amount={draft.amount} available={available} />
+          }
           value={draft.amount}
+          readOnly={isUnclear}
           onChange={(amount) => change({ amount })}
           error={errors.amount}
         />
@@ -101,6 +95,7 @@ export function TransferPanel({ wallets, source, transfer, onClose }: TransferPa
           autoComplete="off"
           maxLength={140}
           value={draft.note}
+          readOnly={isUnclear}
           onChange={(event) => change({ note: event.currentTarget.value })}
           error={errors.note}
         />
@@ -113,15 +108,16 @@ interface WalletSelectProps {
   label: string;
   wallets: Wallet[];
   value: Uuid;
+  disabled: boolean;
   onChange: (id: Uuid) => void;
   error?: string;
 }
 
-function WalletSelect({ label, wallets, value, onChange, error }: WalletSelectProps) {
+function WalletSelect({ label, wallets, value, disabled, onChange, error }: WalletSelectProps) {
   return (
     <FormField label={label} error={error}>
       {(ids) => (
-        <Select value={value} onValueChange={onChange}>
+        <Select value={value} disabled={disabled} onValueChange={onChange}>
           <SelectTrigger {...ids}>
             <SelectValue placeholder="Choose a wallet">
               {wallets.find(({ id }) => id === value)?.name}
