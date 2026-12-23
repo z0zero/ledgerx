@@ -16,7 +16,8 @@ export function FormFooter({ formId, action, pending, problem, onCancel }: FormF
   return (
     <>
       {problem && <FormAlert>{problem}</FormAlert>}
-      <Button variant="link" size="panel" onClick={onCancel}>
+      {/* What has been sent cannot be called back. */}
+      <Button variant="link" size="panel" aria-disabled={pending || undefined} onClick={onCancel}>
         Cancel
       </Button>
       <Button type="submit" form={formId} size="panel" pending={pending}>

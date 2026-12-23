@@ -304,6 +304,8 @@ describe("a transfer", () => {
     expect(amount()).toHaveValue("25.000");
 
     await send();
+    await waitFor(() => expect(server.callsOf(TRANSFER)).toHaveLength(2));
+    await screen.findByRole("alert");
     await press("Close");
     await fillIn("25000");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -336,6 +338,26 @@ describe("a transfer", () => {
     expect(screen.getByRole("combobox", { name: "From" })).toHaveTextContent("Wallet B");
     expect(screen.getByRole("combobox", { name: "To" })).toHaveTextContent("Wallet A");
   });
+});
+
+it("keeps the panel of a payment open until there is an answer, so the answer cannot appear in another one", async () => {
+  const { reply, release } = heldBack(problem(422, "BALANCE_LIMIT_EXCEEDED"));
+  await visit("/wallets", { [TOP_UP_A]: reply });
+  await press("Add funds to Wallet A");
+  await press("Rp50.000");
+  await userEvent.click(panel("Add funds").getByRole("button", { name: "Add funds" }));
+
+  await press("Cancel");
+  await press("Close");
+  await userEvent.keyboard("{Escape}");
+  // Next to a docked panel the page can still be used.
+  fireEvent.click(screen.getByRole("button", { name: "Add funds to Wallet B", hidden: true }));
+  expect(panel("Add funds").getByText("Wallet A")).toBeVisible();
+
+  release();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Detail from the server.");
+  await press("Close");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
 describe("a limit", () => {
