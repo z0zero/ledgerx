@@ -15,20 +15,18 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 
 /** The application outside of the sandbox environment, with the default settings except for the required signing key. */
-@TestPropertySource(
-        properties = {
-            "ledgerx.sandbox.enabled=false",
-            "ledgerx.security.cookie-secure=true",
-            "ledgerx.security.jwt-secret=tests-only-tests-only-tests-only"
-        })
+@SpringBootTest(
+        webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = "ledgerx.security.jwt-secret=tests-only-tests-only-tests-only")
 class SandboxDisabledIT extends IntegrationTest {
 
     @Autowired
