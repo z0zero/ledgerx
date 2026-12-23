@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.z0zero.ledgerx.shared.Ids;
 import io.github.z0zero.ledgerx.testsupport.ApiUser;
 import io.github.z0zero.ledgerx.testsupport.IntegrationTest;
+import java.io.IOException;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -64,6 +67,26 @@ class ProblemResponsesIT extends IntegrationTest {
             })
     void explainsThatAnAddressCannotBeRead(String address) {
         assertProblem(newUser().getUnencoded(address), ErrorCode.MALFORMED_REQUEST);
+    }
+
+    /** The web server notices this itself and does not ask a controller. */
+    @Test
+    void explainsThatTheBodyEndedTooEarly() throws IOException {
+        try (Socket connection = new Socket("localhost", port)) {
+            connection.getOutputStream().write("""
+                    POST /api/v1/auth/login HTTP/1.1
+                    Host: localhost
+                    Content-Type: application/json
+                    Content-Length: 100
+
+                    {""".replace("\n", "\r\n").getBytes(StandardCharsets.US_ASCII));
+            connection.shutdownOutput();
+
+            assertThat(connection.getInputStream())
+                    .asString(StandardCharsets.UTF_8)
+                    .contains("HTTP/1.1 400", "X-Request-Id: req_", "Content-Type: application/problem+json")
+                    .contains("\"code\":\"MALFORMED_REQUEST\"", "\"instance\":\"/api/v1/auth/login\"");
+        }
     }
 
     /** Also keeps forms on other sites away, because they cannot send JSON. */

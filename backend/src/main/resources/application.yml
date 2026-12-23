@@ -47,6 +47,9 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  tomcat:
+    # How long a client may keep a thread waiting for the next part of its request.
+    connection-timeout: 10s
 
 management:
   endpoints:

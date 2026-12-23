@@ -42,6 +42,17 @@ public enum ErrorCode {
         this.title = title;
     }
 
+    /** The code for a failure that the framework or the web server describes with nothing but a status. */
+    static ErrorCode closestTo(int status) {
+        return switch (status) {
+            case 404 -> NOT_FOUND;
+            case 405 -> METHOD_NOT_ALLOWED;
+            case 406 -> NOT_ACCEPTABLE;
+            case 415 -> UNSUPPORTED_MEDIA_TYPE;
+            default -> status < 500 ? MALFORMED_REQUEST : INTERNAL_ERROR;
+        };
+    }
+
     public HttpStatus status() {
         return status;
     }

@@ -1,5 +1,6 @@
 package io.github.z0zero.ledgerx.shared.web;
 
+import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -41,8 +42,10 @@ public class Problems {
 
     /** Null if the address does not follow the standard. Web servers are less strict and accept {@code //}, for example. */
     private static @Nullable URI addressOf(HttpServletRequest request) {
+        Object addressBeforeForwarding = request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI);
         try {
-            return new URI(request.getRequestURI());
+            return new URI(
+                    addressBeforeForwarding == null ? request.getRequestURI() : addressBeforeForwarding.toString());
         } catch (URISyntaxException exception) {
             return null;
         }
