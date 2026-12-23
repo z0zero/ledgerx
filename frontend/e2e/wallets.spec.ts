@@ -1,6 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { loseNextAnswer } from "./stubbed-answers";
-import { choose, panel, valueOf, visit } from "./support";
+import { choose, navigateTo, panel, valueOf, visit } from "./support";
+
+/** From Wallet A to Wallet B, with a panel that is not open yet. */
+async function sendTransfer(page: Page, amount: string) {
+  await page.getByRole("button", { name: "Transfer", exact: true }).click();
+  const transfer = panel(page, "Transfer");
+  await transfer.getByRole("textbox", { name: "Amount" }).fill(amount);
+  await transfer.getByRole("button", { name: "Transfer", exact: true }).click();
+  return transfer;
+}
 
 test("open a wallet, add funds, transfer, and see an overdraft declined", async ({ page }) => {
   await visit(page, "/wallets");
@@ -71,10 +80,7 @@ test("a double click sends one transfer and leaves its result on the screen", as
 test("a transfer whose answer got lost can be sent again, and the money moves once", async ({ page }) => {
   await loseNextAnswer(page, "**/api/v1/transfers");
   await visit(page, "/wallets");
-  await page.getByRole("button", { name: "Transfer", exact: true }).click();
-  const transfer = panel(page, "Transfer");
-  await transfer.getByRole("textbox", { name: "Amount" }).fill("25000");
-  await transfer.getByRole("button", { name: "Transfer", exact: true }).click();
+  const transfer = await sendTransfer(page, "25000");
 
   await expect(transfer.getByRole("alert")).toContainText("the money cannot move twice");
   // The promise holds for this transfer, not for another one.
@@ -90,16 +96,30 @@ test("a transfer whose answer got lost can be sent again, and the money moves on
   await expect(history.getByRole("row", { name: /To Wallet B/ })).toHaveCount(1);
 });
 
+test("a transfer whose answer got lost does not move the money again later either", async ({ page }) => {
+  await loseNextAnswer(page, "**/api/v1/transfers");
+  await visit(page, "/wallets");
+  const transfer = await sendTransfer(page, "30000");
+  await expect(transfer.getByRole("alert")).toContainText("may or may not have gone through");
+  await page.keyboard.press("Escape");
+  await sendTransfer(page, "10000");
+  await expect(transfer.getByText("Transfer completed")).toBeVisible();
+  await transfer.getByRole("button", { name: "Close" }).click();
+  await navigateTo(page, "Ledger");
+  await navigateTo(page, "Wallets");
+
+  await sendTransfer(page, "30000");
+
+  await expect(transfer.getByText("the money moved only once")).toBeVisible();
+  await transfer.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("link", { name: /Wallet A/ })).toContainText("Rp60.000");
+  await expect(page.getByRole("link", { name: /Wallet B/ })).toContainText("Rp40.000");
+});
+
 test("a transfer whose refusal got lost goes through once the wallet has enough money", async ({ page }) => {
   await loseNextAnswer(page, "**/api/v1/transfers");
   await visit(page, "/wallets");
-  const transfer = panel(page, "Transfer");
-  async function send(amount: string) {
-    await page.getByRole("button", { name: "Transfer", exact: true }).click();
-    await transfer.getByRole("textbox", { name: "Amount" }).fill(amount);
-    await transfer.getByRole("button", { name: "Transfer", exact: true }).click();
-  }
-  await send("150000");
+  const transfer = await sendTransfer(page, "150000");
   await expect(transfer.getByRole("alert")).toContainText("may or may not have gone through");
   await page.keyboard.press("Escape");
 
@@ -109,7 +129,7 @@ test("a transfer whose refusal got lost goes through once the wallet has enough 
   await funding.getByRole("button", { name: "Add funds" }).click();
   await expect(funding.getByText("Funds added")).toBeVisible();
   await funding.getByRole("button", { name: "Done" }).click();
-  await send("150000");
+  await sendTransfer(page, "150000");
 
   await expect(transfer.getByText("Transfer completed")).toBeVisible();
   await transfer.getByRole("button", { name: "Close" }).click();

@@ -3,6 +3,7 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, BackendUnreachableError } from "@/lib/api/client";
+import { unanswered } from "@/lib/api/idempotency";
 import {
   useCreateWallet,
   useResetSandbox,
@@ -65,6 +66,7 @@ const cached = {
 let queryClient: QueryClient;
 
 beforeEach(() => {
+  unanswered.clear();
   queryClient = createQueryClient();
   for (const { queryKey } of Object.values(cached)) {
     queryClient.setQueryData(queryKey as readonly unknown[], {});

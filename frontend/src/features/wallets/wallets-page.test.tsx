@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DockContext } from "@/components/shell/dock-context";
 import { Toaster } from "@/components/ui/sonner";
 import { Component } from "@/features/wallets/wallets-page";
+import { unanswered } from "@/lib/api/idempotency";
 import { createQueryClient } from "@/lib/api/query-client";
 import type {
   Transaction,
@@ -193,6 +194,7 @@ const amount = () => screen.getByRole("textbox", { name: "Amount" });
 const keysOf = (requests: Request[]) => requests.map((request) => request.headers.get("Idempotency-Key"));
 
 beforeEach(() => {
+  unanswered.clear();
   // Panels cover the page, unless a test needs them next to it.
   stubMediaQueries();
 });
@@ -489,9 +491,9 @@ describe("a transfer", () => {
     expect([sameBody, sameKey]).toEqual([body, key]);
   });
 
-  it("keeps its key until the outcome is known, even if the panel was closed", async () => {
-    const { server } = await visit("/wallets", {
-      [TRANSFER]: [noConnection(), noConnection(), json(posted, REPLAYED)],
+  it("keeps its key until the outcome is known, whatever somebody does in the meantime", async () => {
+    const { server, leave } = await visit("/wallets", {
+      [TRANSFER]: [noConnection(), noConnection(), json(posted, { status: 201 }), json(posted, REPLAYED)],
     });
     await fillIn("25000");
     await send();
@@ -499,8 +501,13 @@ describe("a transfer", () => {
     await waitFor(() => expect(server.callsOf(TRANSFER)).toHaveLength(2));
     await screen.findByRole("alert");
     await userEvent.click(screen.getByText("Close"));
-    await fillIn("25000");
+    await fillIn("10000");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await send();
+    await screen.findByText("Transfer completed");
+    await leave();
+    await leave("/wallets");
+    await fillIn("25000");
     await send();
 
     expect(await screen.findByText("Transfer completed")).toBeVisible();
@@ -508,9 +515,10 @@ describe("a transfer", () => {
     expect(screen.getByText(/^An earlier attempt had already gone through/)).toHaveTextContent(
       "The balances below are from that moment.",
     );
-    const [first, ...repeated] = keysOf(server.callsOf(TRANSFER));
+    const [first, second, other, last] = keysOf(server.callsOf(TRANSFER));
     expect(first).toBeTruthy();
-    expect(repeated).toEqual([first, first]);
+    expect([second, last]).toEqual([first, first]);
+    expect(other).not.toBe(first);
   });
 
   it("keeps its result when the button that sent it was clicked twice", async () => {

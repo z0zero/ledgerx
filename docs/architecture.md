@@ -258,8 +258,9 @@ a second person. The rules that PostgreSQL enforces beyond keys are listed in
 - **Wallets are hot rows.** Transfers of the same wallet run one after the other, and so do the top-ups of a workspace.
 - **Nothing is cleaned up.** Sessions that have ended, the users of old demo sessions and archived workspaces stay in
   the database until it is removed.
-- **The web application remembers a payment without an answer only while its page is open.** The page keeps the
-  idempotency key and offers to try again. After a reload, the history tells whether the money has moved.
+- **The web application remembers payments without an answer only until it is loaded again.** It keeps their idempotency
+  keys, so sending the same payment again cannot move the money twice. After a reload, the history tells whether the
+  money has moved.
 - **Reconciliation reads the whole workspace.** That is fast for a sandbox. A real ledger would reconcile in closed
   periods.
 - **Visitors share one capacity.** The backend counts demo sessions, sign-ins and simulations of everybody together, and

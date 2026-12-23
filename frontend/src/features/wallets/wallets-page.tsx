@@ -54,7 +54,6 @@ function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: Worksp
 
   const [panel, setPanel] = useState<OpenPanel | null>(null);
   const [created, setCreated] = useState<string>();
-  // Not in the panels: after an unclear outcome a payment keeps its idempotency key, also when its panel is opened again.
   const topUp = useTopUp();
   const transfer = useTransfer();
   // The answer belongs to the panel that asked for it. Until it is there, no other panel may take its place.

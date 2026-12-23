@@ -16,8 +16,7 @@ const texts: Record<Movement, { unanswered: string; safeToRepeat: string }> = {
 
 /**
  * Why money was not moved. When nobody can say whether it was, the user has to know that another attempt does no harm. The
- * promise holds because `useTransfer` and `useTopUp` repeat the same request with the same idempotency key, and because the form
- * cannot be changed until then.
+ * promise holds because `submitOnce` knows the payment again, and because the form cannot be changed until then.
  */
 export function describeMoneyFailure(error: Error, movement: Movement) {
   const { detail } = describeError(error);

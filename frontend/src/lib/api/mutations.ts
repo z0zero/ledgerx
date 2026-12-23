@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
-import { useState } from "react";
 import { api, ApiError, hasCode, read, retryDelay } from "@/lib/api/client";
-import { createSubmitter, isOutcomeUnknown } from "@/lib/api/idempotency";
+import { isOutcomeUnknown, submitOnce } from "@/lib/api/idempotency";
 import { queryKeys } from "@/lib/api/queries";
 import type {
   Rupiah,
@@ -62,13 +61,12 @@ export function useCreateWallet() {
   });
 }
 
-/** Repeating a top-up with the same input after an unclear outcome is safe, see {@link createSubmitter}. */
+/** Repeating a top-up with the same input after an unclear outcome is safe, see {@link submitOnce}. */
 export function useTopUp() {
   const queryClient = useQueryClient();
-  const [submit] = useState(createSubmitter);
   return useMutation({
     mutationFn: ({ walletId, amount }: TopUp) =>
-      submit({ walletId, amount }, (key) =>
+      submitOnce({ walletId, amount }, (key) =>
         readPayment(
           api.POST("/api/v1/wallets/{id}/top-ups", {
             params: { path: { id: walletId }, header: { "Idempotency-Key": key } },
@@ -80,14 +78,13 @@ export function useTopUp() {
   });
 }
 
-/** Repeating a transfer with the same input after an unclear outcome is safe, see {@link createSubmitter}. */
+/** Repeating a transfer with the same input after an unclear outcome is safe, see {@link submitOnce}. */
 export function useTransfer() {
   const queryClient = useQueryClient();
-  const [submit] = useState(createSubmitter);
   return useMutation({
     mutationFn: async ({ sourceWalletId, destinationWalletId, amount, note }: Transfer) => {
       const transfer = { sourceWalletId, destinationWalletId, amount, note };
-      const send = () => submit(transfer, (key) => sendTransfer(transfer, key));
+      const send = () => submitOnce(transfer, (key) => sendTransfer(transfer, key));
       const answer = await send();
       // Only now it is known that the earlier attempt was declined. The wallet may have enough money in the meantime, so this
       // attempt gets a key and a decision of its own.

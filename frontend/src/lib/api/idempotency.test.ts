@@ -1,6 +1,6 @@
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { ApiError, BackendUnreachableError } from "@/lib/api/client";
-import { createSubmitter } from "@/lib/api/idempotency";
+import { submitOnce, unanswered } from "@/lib/api/idempotency";
 import type { ErrorCode, Problem } from "@/lib/api/types";
 
 const TRANSFER = { sourceWalletId: "a", destinationWalletId: "b", amount: 80_000 };
@@ -8,10 +8,12 @@ const OTHER_TRANSFER = { ...TRANSFER, amount: 80_001 };
 
 const refusal = (status: number, code: ErrorCode) => new ApiError({ status, code, detail: "No." } as Problem);
 
+beforeEach(() => unanswered.clear());
+
 /** Submits and returns the key that was used. The outcome is either an error or a success. */
-async function keyOf(submit: ReturnType<typeof createSubmitter>, input: object, outcome?: Error) {
+async function keyOf(payment: object, outcome?: Error) {
   let used = "";
-  const answer = submit(input, (key) => {
+  const answer = submitOnce(payment, (key) => {
     used = key;
     return outcome ? Promise.reject(outcome) : Promise.resolve("done");
   });
@@ -30,11 +32,9 @@ it.each([
   ["a session problem", refusal(401, "UNAUTHENTICATED")],
   ["a rate limit", refusal(429, "RATE_LIMITED")],
 ])("keeps the key after %s", async (_, failure) => {
-  const submit = createSubmitter();
-
-  const first = await keyOf(submit, TRANSFER, failure);
-  const second = await keyOf(submit, TRANSFER, failure);
-  const third = await keyOf(submit, TRANSFER);
+  const first = await keyOf(TRANSFER, failure);
+  const second = await keyOf(TRANSFER, failure);
+  const third = await keyOf(TRANSFER);
 
   expect(second).toBe(first);
   expect(third).toBe(first);
@@ -46,60 +46,49 @@ it.each([
   ["an invalid input", refusal(400, "VALIDATION_FAILED")],
   ["a missing wallet", refusal(404, "WALLET_NOT_FOUND")],
 ])("uses a new key after %s", async (_, outcome) => {
-  const submit = createSubmitter();
+  const first = await keyOf(TRANSFER, outcome);
 
-  const first = await keyOf(submit, TRANSFER, outcome);
-
-  expect(await keyOf(submit, TRANSFER)).not.toBe(first);
+  expect(await keyOf(TRANSFER)).not.toBe(first);
 });
 
 it("remembers a lost answer although the next attempt did not get through", async () => {
-  const submit = createSubmitter();
+  const lost = await keyOf(TRANSFER, new BackendUnreachableError());
+  await keyOf(TRANSFER, refusal(401, "SESSION_EXPIRED"));
 
-  const lost = await keyOf(submit, TRANSFER, new BackendUnreachableError());
-  await keyOf(submit, TRANSFER, refusal(401, "SESSION_EXPIRED"));
-
-  expect(await keyOf(submit, TRANSFER)).toBe(lost);
+  expect(await keyOf(TRANSFER)).toBe(lost);
 });
 
-it("uses a new key for another input", async () => {
-  const submit = createSubmitter();
+it.each([
+  ["got lost as well", new BackendUnreachableError()],
+  ["was clear", undefined],
+])("remembers a lost answer although the one to another payment %s", async (_, outcome) => {
+  const lost = await keyOf(TRANSFER, new BackendUnreachableError());
+  const other = await keyOf(OTHER_TRANSFER, outcome);
 
-  const first = await keyOf(submit, TRANSFER, new BackendUnreachableError());
-  const second = await keyOf(submit, OTHER_TRANSFER, new BackendUnreachableError());
-
-  expect(second).not.toBe(first);
-  expect(await keyOf(submit, OTHER_TRANSFER)).toBe(second);
+  expect(other).not.toBe(lost);
+  expect(await keyOf(TRANSFER)).toBe(lost);
 });
 
-it("uses one key when the same input is submitted twice at the same time", async () => {
-  const submit = createSubmitter();
-
-  const [first, second] = await Promise.all([keyOf(submit, TRANSFER), keyOf(submit, TRANSFER)]);
+it("uses one key when the same payment is sent twice at the same time", async () => {
+  const [first, second] = await Promise.all([keyOf(TRANSFER), keyOf(TRANSFER)]);
 
   expect(second).toBe(first);
 });
 
-it("does not mix up submissions when an older answer arrives late", async () => {
-  const submit = createSubmitter();
+it("does not forget the newer one of two equal payments when an older answer arrives late", async () => {
   let answerLate = () => {};
-  const late = submit(TRANSFER, () => new Promise<void>((resolve) => (answerLate = resolve)));
+  const late = submitOnce(TRANSFER, () => new Promise<void>((resolve) => (answerLate = resolve)));
+  await keyOf(TRANSFER);
 
-  const newer = await keyOf(submit, OTHER_TRANSFER, new BackendUnreachableError());
+  const newer = await keyOf(TRANSFER, new BackendUnreachableError());
   answerLate();
   await late;
 
-  expect(await keyOf(submit, OTHER_TRANSFER)).toBe(newer);
-});
-
-it("shares nothing between two forms", async () => {
-  const lost = await keyOf(createSubmitter(), TRANSFER, new BackendUnreachableError());
-
-  expect(await keyOf(createSubmitter(), TRANSFER)).not.toBe(lost);
+  expect(await keyOf(TRANSFER)).toBe(newer);
 });
 
 it("creates valid keys on pages without a secure origin", async () => {
   vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
 
-  expect(await keyOf(createSubmitter(), TRANSFER)).toMatch(/^[A-Za-z0-9._:-]{8,80}$/);
+  expect(await keyOf(TRANSFER)).toMatch(/^[A-Za-z0-9._:-]{8,80}$/);
 });

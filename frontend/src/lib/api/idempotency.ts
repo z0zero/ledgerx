@@ -12,35 +12,34 @@ export function isOutcomeUnknown(error: unknown) {
   return status >= 500 || status === 401 || status === 429;
 }
 
+/** The keys of all payments without a clear answer. Somebody may leave the page and send one of them again later. */
+export const unanswered = new Map<string, string>();
+
 /**
- * Chooses the idempotency keys for one form. A submission keeps its key for as long as its outcome is unknown, so
- * sending it again cannot move the money twice. After a clear answer, or with a different input, the next submission is
- * a new one.
+ * Sends a payment with an idempotency key. It keeps the key for as long as its outcome is unknown, so sending it again cannot
+ * move the money twice, whatever else was sent in the meantime. After a clear answer the same payment is a new one.
  */
-export function createSubmitter() {
-  let open: { key: string; input: string } | undefined;
+export async function submitOnce<Answer>(payment: object, send: (idempotencyKey: string) => Promise<Answer>) {
+  const content = JSON.stringify(payment);
+  const key = unanswered.get(content) ?? createKey();
+  unanswered.set(content, key);
 
-  return async function submit<Answer>(input: object, send: (idempotencyKey: string) => Promise<Answer>) {
-    const serialized = JSON.stringify(input);
-    const submission = open?.input === serialized ? open : { key: createKey(), input: serialized };
-    open = submission;
-
-    const close = () => {
-      if (open === submission) {
-        open = undefined;
-      }
-    };
-    try {
-      const answer = await send(submission.key);
-      close();
-      return answer;
-    } catch (error) {
-      if (!isOutcomeUnknown(error)) {
-        close();
-      }
-      throw error;
+  const settle = () => {
+    // By now the same payment may have been sent again with another key.
+    if (unanswered.get(content) === key) {
+      unanswered.delete(content);
     }
   };
+  try {
+    const answer = await send(key);
+    settle();
+    return answer;
+  } catch (error) {
+    if (!isOutcomeUnknown(error)) {
+      settle();
+    }
+    throw error;
+  }
 }
 
 /** `crypto.randomUUID` does not exist when the page is opened over plain HTTP from another device. */
