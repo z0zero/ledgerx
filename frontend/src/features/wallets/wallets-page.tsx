@@ -4,7 +4,7 @@ import { ArrowRightLeft, Plus } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Kpi, KpiStrip } from "@/components/kpi-strip";
 import { PageHeader } from "@/components/page-header";
-import { EmptyState, ErrorState, OutdatedNotice } from "@/components/states";
+import { EmptyState, ErrorState } from "@/components/states";
 import { Unavailable } from "@/components/unavailable";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -109,13 +109,6 @@ function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: Worksp
         )}
       </Summary>
 
-      {refreshError && (
-        <div role="alert" className="mb-5 px-inset">
-          <OutdatedNotice>
-            {`These balances may be out of date. ${describeError(refreshError).detail}`}
-          </OutdatedNotice>
-        </div>
-      )}
       {wallets.length === 0 ? (
         <EmptyState
           title="You have no wallets yet."

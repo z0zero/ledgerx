@@ -65,7 +65,7 @@ export function Component() {
         <div className="mt-6 mb-7">
           <JournalFilters key={clearings} view={view} onChange={show} onRemove={showAfterRemoval} />
         </div>
-        {error ? (
+        {error && !data ? (
           <ErrorState {...describeError(error)} onRetry={() => void refetch()} />
         ) : data?.totalItems === 0 ? (
           <EmptyJournal

@@ -4,7 +4,7 @@ import { Kpi, KpiStrip } from "@/components/kpi-strip";
 import { StatusLabel } from "@/components/status";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PendingText } from "@/features/system/pending-text";
-import { BackendUnreachableError, describeError } from "@/lib/api/client";
+import { BackendUnreachableError } from "@/lib/api/client";
 import type { SystemMetrics } from "@/lib/api/types";
 import { formatClock, formatCount, formatDuration, formatShare, formatUptime, pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -125,7 +125,7 @@ function LastUpdate({ time, failure }: { time: string; failure: Error | null }) 
   return failure ? (
     <p className="flex items-start gap-2.5 text-danger">
       <TriangleAlert aria-hidden className="mt-[0.15lh] size-[0.7lh] shrink-0" />
-      {`${describeError(failure).detail} These numbers are from ${time}.`}
+      {`These numbers are from ${time}.`}
     </p>
   ) : (
     // Changes every few seconds, which nobody wants to have read out.

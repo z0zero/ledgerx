@@ -138,10 +138,25 @@ it("keeps the last results when a check fails, and says how old they are", async
 
   await userEvent.click(screen.getByRole("button", { name: "Reconcile now" }));
 
-  expect(
-    await screen.findByText("The last check failed. Too many requests. These results are from 09:02:41."),
-  ).toBeVisible();
+  expect(await screen.findByText("The last check failed. These results are from 09:02:41.")).toBeVisible();
   expect(screen.getByText("Balanced")).toBeVisible();
+});
+
+it("keeps the journal when it cannot be loaded again", async () => {
+  scriptFetch({
+    [RECONCILIATION]: balanced,
+    [SEARCH]: [found([transferOf()]), problem(429, "RATE_LIMITED", { detail: "Too many requests." })],
+  });
+  const queryClient = createQueryClient();
+  renderLedger("", queryClient);
+  expect(await transaction()).toBeVisible();
+
+  await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.transactionSearch }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This page may be out of date. Too many requests.",
+  );
+  expect(await transaction()).toBeVisible();
 });
 
 it("does not fill the history with closed details", async () => {

@@ -72,7 +72,7 @@ function LastCheck({ report, error }: { report: ReconciliationReport; error: Err
   if (error) {
     return (
       <OutdatedNotice>
-        {`The last check failed. ${describeError(error).detail} These results are from ${formatClock(report.checkedAt)}.`}
+        {`The last check failed. These results are from ${formatClock(report.checkedAt)}.`}
       </OutdatedNotice>
     );
   }
