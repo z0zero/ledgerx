@@ -23,6 +23,22 @@ class ProblemResponsesIT extends IntegrationTest {
         assertProblem(anonymous().get("/api/v1/activity"), ErrorCode.UNAUTHENTICATED);
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "/",
+                "/error",
+                "/actuator",
+                "/actuator/env",
+                "/actuator/metrics",
+                "/actuator/prometheus",
+                "/.well-known/oauth-protected-resource"
+            })
+    void nothingIsPublicByAccident(String address) {
+        assertProblem(anonymous().get(address), ErrorCode.UNAUTHENTICATED);
+        assertProblem(newUser().get(address), ErrorCode.ACCESS_DENIED);
+    }
+
     @Test
     void describesAMissingScopeAsAProblem() {
         assertProblem(newUser("unrelated").get("/api/v1/activity"), ErrorCode.ACCESS_DENIED);
