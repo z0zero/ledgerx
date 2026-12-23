@@ -1,10 +1,13 @@
 package io.github.z0zero.ledgerx.testsupport;
 
+import static org.awaitility.Awaitility.await;
+
 import io.github.z0zero.ledgerx.identity.AccessTokens;
 import io.github.z0zero.ledgerx.identity.Scopes;
 import io.github.z0zero.ledgerx.shared.Ids;
 import io.github.z0zero.ledgerx.workspace.WorkspaceService;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -74,6 +77,18 @@ public abstract class IntegrationTest {
                 .update();
         String token = accessTokens.issue(id, Duration.ofMinutes(5), scopes);
         return new ApiUser(id, workspaces.open(id), token, port);
+    }
+
+    /** Waits until another database session is stopped by a lock of the current transaction. Returns the id of that session. */
+    protected int awaitSessionThatWaitsForThisTransaction() {
+        return await().pollInSameThread()
+                .until(
+                        () -> jdbc.sql(
+                                        "select pid from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))")
+                                .query(Integer.class)
+                                .optional(),
+                        Optional::isPresent)
+                .get();
     }
 
     /** The same user with other permissions. */

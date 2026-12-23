@@ -10,7 +10,10 @@ import java.util.Map;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 
-/** Counts how payment requests ended. Recorded after the database transaction, so only committed facts are counted. */
+/**
+ * Counts how payment requests ended, after the database transaction. If the connection breaks during a commit, nobody can tell
+ * how it ended, and the request counts as rolled back.
+ */
 @Component
 class PaymentMetrics {
 

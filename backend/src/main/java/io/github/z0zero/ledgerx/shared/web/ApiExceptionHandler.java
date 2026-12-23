@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
@@ -72,12 +73,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ResponseEntity<ProblemDetail> handleUnexpected(Exception exception, HttpServletRequest request) {
-        if (DatabaseContention.isCauseOf(exception)) {
-            log.warn("Gave up waiting for the database: {}", exception.getMessage());
+        Optional<DatabaseFailure> databaseFailure = DatabaseFailure.behind(exception);
+        if (databaseFailure.isPresent()) {
+            log.warn("{}: {}", databaseFailure.get(), exception.getMessage());
             ProblemDetail problem = problems.create(
-                    ErrorCode.TEMPORARILY_UNAVAILABLE,
-                    "Too many requests are waiting for the same data. Nothing was changed. Send the request again.",
-                    request);
+                    ErrorCode.TEMPORARILY_UNAVAILABLE, databaseFailure.get().detail(), request);
             return respond(ErrorCode.TEMPORARILY_UNAVAILABLE, problem, Duration.ofSeconds(1));
         }
         log.error("Unexpected failure", exception);

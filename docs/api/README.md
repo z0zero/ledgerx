@@ -84,8 +84,8 @@ client.
 | with another request                     | 422 `IDEMPOTENCY_KEY_REUSED`, and nothing moves                                         |
 | while the first request is still running | The second one waits for it and then repeats its answer                                 |
 
-Keys belong to one workspace. A request that failed for a technical reason leaves no trace of its key, so it can be
-repeated.
+Keys belong to one workspace. After an error with status 500 or 503, send the request again with the same key. Usually
+nothing has happened and the request is carried out now. If only the answer was lost, the original answer comes back.
 
 **Errors** are `application/problem+json` documents as defined by RFC 9457. `code` identifies the problem and does not
 change, `detail` explains it to a person and may.
@@ -117,35 +117,35 @@ that does not exist.
 
 ## Error codes
 
-| Status | Code                       | Meaning                                                                                       |
-| ------ | -------------------------- | --------------------------------------------------------------------------------------------- |
-| 400    | `VALIDATION_FAILED`        | A field, a parameter or a header is invalid. `errors` names each of them                      |
-| 400    | `MALFORMED_REQUEST`        | The body is missing, is not valid JSON, has unknown fields or is too large                    |
-| 400    | `IDEMPOTENCY_KEY_REQUIRED` | A top-up or a transfer came without an `Idempotency-Key`                                      |
-| 400    | `SAME_WALLET_TRANSFER`     | Source and destination are the same wallet                                                    |
-| 401    | `UNAUTHENTICATED`          | The access token is missing, expired or invalid                                               |
-| 401    | `INVALID_CREDENTIALS`      | The email address or the password is not correct                                              |
-| 401    | `SESSION_EXPIRED`          | The session behind the cookie has ended or never existed                                      |
-| 403    | `ACCESS_DENIED`            | The token is valid but does not allow this operation                                          |
-| 404    | `NOT_FOUND`                | There is nothing at this address                                                              |
-| 404    | `WALLET_NOT_FOUND`         | You have no such wallet                                                                       |
-| 404    | `TRANSACTION_NOT_FOUND`    | You have no such transaction                                                                  |
-| 404    | `SIMULATION_NOT_FOUND`     | You have no such simulation                                                                   |
-| 405    | `METHOD_NOT_ALLOWED`       | The address exists, but not for this method                                                   |
-| 406    | `NOT_ACCEPTABLE`           | The client accepts no format that the API can produce                                         |
-| 415    | `UNSUPPORTED_MEDIA_TYPE`   | The body is not JSON                                                                          |
-| 409    | `EMAIL_ALREADY_REGISTERED` | An account with this address exists                                                           |
-| 409    | `WALLET_NAME_TAKEN`        | You already have a wallet with this name, ignoring case                                       |
-| 409    | `WALLET_LIMIT_REACHED`     | The workspace has as many wallets as it can have                                              |
-| 409    | `SIMULATION_IN_PROGRESS`   | Your previous simulation or reset is still running                                            |
-| 409    | `SIMULATION_WALLET`        | Only the simulation that owns this wallet can move its money                                  |
-| 422    | `INSUFFICIENT_FUNDS`       | The transfer was declined and recorded. Contains `requested`, `available` and `transactionId` |
-| 422    | `BALANCE_LIMIT_EXCEEDED`   | A balance would exceed the highest supported amount                                           |
-| 422    | `IDEMPOTENCY_KEY_REUSED`   | The key belongs to a request with another content                                             |
-| 429    | `RATE_LIMITED`             | Too many sign-ins or demo sessions. See `Retry-After`                                         |
-| 429    | `SANDBOX_BUSY`             | Too many simulations are running at the same time. See `Retry-After`                          |
-| 500    | `INJECTED_FAULT`           | A simulation asked for this failure. Everything was rolled back                               |
-| 500    | `INTERNAL_ERROR`           | Something unexpected. The log has the details under the `requestId`                           |
-| 503    | `TEMPORARILY_UNAVAILABLE`  | The database is busy or cannot be reached. Repeat the request with the same key               |
+| Status | Code                       | Meaning                                                                                                                   |
+| ------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `VALIDATION_FAILED`        | A field, a parameter or a header is invalid. `errors` names each of them                                                  |
+| 400    | `MALFORMED_REQUEST`        | The body is missing, too large or not valid JSON, has unknown or repeated fields, or the address is not encoded correctly |
+| 400    | `IDEMPOTENCY_KEY_REQUIRED` | A top-up or a transfer came without an `Idempotency-Key`                                                                  |
+| 400    | `SAME_WALLET_TRANSFER`     | Source and destination are the same wallet                                                                                |
+| 401    | `UNAUTHENTICATED`          | The access token is missing, expired or invalid                                                                           |
+| 401    | `INVALID_CREDENTIALS`      | The email address or the password is not correct                                                                          |
+| 401    | `SESSION_EXPIRED`          | The session behind the cookie has ended or never existed                                                                  |
+| 403    | `ACCESS_DENIED`            | The token is valid but does not allow this operation                                                                      |
+| 404    | `NOT_FOUND`                | There is nothing at this address                                                                                          |
+| 404    | `WALLET_NOT_FOUND`         | You have no such wallet                                                                                                   |
+| 404    | `TRANSACTION_NOT_FOUND`    | You have no such transaction                                                                                              |
+| 404    | `SIMULATION_NOT_FOUND`     | You have no such simulation                                                                                               |
+| 405    | `METHOD_NOT_ALLOWED`       | The address exists, but not for this method                                                                               |
+| 406    | `NOT_ACCEPTABLE`           | The client accepts no format that the API can produce                                                                     |
+| 415    | `UNSUPPORTED_MEDIA_TYPE`   | The body is not JSON                                                                                                      |
+| 409    | `EMAIL_ALREADY_REGISTERED` | An account with this address exists                                                                                       |
+| 409    | `WALLET_NAME_TAKEN`        | You already have a wallet with this name, ignoring case                                                                   |
+| 409    | `WALLET_LIMIT_REACHED`     | The workspace has as many wallets as it can have                                                                          |
+| 409    | `SIMULATION_IN_PROGRESS`   | Your previous simulation or reset is still running                                                                        |
+| 409    | `SIMULATION_WALLET`        | Only the simulation that owns this wallet can move its money                                                              |
+| 422    | `INSUFFICIENT_FUNDS`       | The transfer was declined and recorded. Contains `requested`, `available` and `transactionId`                             |
+| 422    | `BALANCE_LIMIT_EXCEEDED`   | A balance would exceed the highest supported amount                                                                       |
+| 422    | `IDEMPOTENCY_KEY_REUSED`   | The key belongs to a request with another content                                                                         |
+| 429    | `RATE_LIMITED`             | Too many sign-ins or demo sessions. See `Retry-After`                                                                     |
+| 429    | `SANDBOX_BUSY`             | Too many simulations are running at the same time. See `Retry-After`                                                      |
+| 500    | `INJECTED_FAULT`           | A simulation asked for this failure. Everything was rolled back                                                           |
+| 500    | `INTERNAL_ERROR`           | Something unexpected. The log has the details under the `requestId`                                                       |
+| 503    | `TEMPORARILY_UNAVAILABLE`  | The database is busy, cannot be reached or was lost. Repeat the request with the same key                                 |
 
 Answers with status 429 and 503 have a `Retry-After` header with the number of seconds to wait.

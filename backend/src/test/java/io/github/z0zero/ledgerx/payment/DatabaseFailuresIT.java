@@ -8,6 +8,7 @@ import io.github.z0zero.ledgerx.testsupport.Concurrently;
 import io.github.z0zero.ledgerx.testsupport.IntegrationTest;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
@@ -16,7 +17,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
-class LockTimeoutIT extends IntegrationTest {
+/** Whatever happens to the database, a payment that is sent again with the same key is carried out exactly once. */
+class DatabaseFailuresIT extends IntegrationTest {
 
     @Autowired
     TransactionTemplate inTransaction;
@@ -50,16 +52,47 @@ class LockTimeoutIT extends IntegrationTest {
                             : user.transfer(source, destination, 1_000, "claimed-key"));
         });
 
-        assertThat(responses).allSatisfy(response -> {
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
-            assertThat(response.getBody().path("code").asString()).isEqualTo(ErrorCode.TEMPORARILY_UNAVAILABLE.name());
-            assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("1");
-        });
+        assertThat(responses).allSatisfy(response -> assertRetryable(response, "waiting for the same data"));
         assertThat(user.transfer(lockedSource, destination, 1_000, "locked-account")
                         .getStatusCode())
                 .isEqualTo(HttpStatus.CREATED);
         assertThat(user.transfer(source, destination, 1_000, "claimed-key").getStatusCode())
                 .isEqualTo(HttpStatus.CREATED);
         assertThat(user.balanceOf(destination)).isEqualTo(2_000);
+    }
+
+    /** What requests in progress experience when PostgreSQL restarts. */
+    @Test
+    void survivesALostConnection() {
+        ApiUser user = newUser();
+        UUID source = user.openWallet("Source", 100_000);
+        UUID destination = user.openWallet("Destination");
+
+        ResponseEntity<JsonNode> interrupted = inTransaction.execute(status -> {
+            jdbc.sql("select id from ledger_account where id = :id for no key update")
+                    .param("id", source)
+                    .query(UUID.class)
+                    .single();
+            CompletableFuture<ResponseEntity<JsonNode>> transfer =
+                    CompletableFuture.supplyAsync(() -> user.transfer(source, destination, 1_000, "interrupted"));
+            jdbc.sql("select pg_terminate_backend(:session)")
+                    .param("session", awaitSessionThatWaitsForThisTransaction())
+                    .query(Boolean.class)
+                    .single();
+            return transfer.join();
+        });
+
+        assertRetryable(interrupted, "connection to the database was lost");
+        assertThat(user.balanceOf(destination)).isZero();
+        assertThat(user.transfer(source, destination, 1_000, "interrupted").getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        assertThat(user.balanceOf(destination)).isEqualTo(1_000);
+    }
+
+    private static void assertRetryable(ResponseEntity<JsonNode> response, String reason) {
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("1");
+        assertThat(response.getBody().path("code").asString()).isEqualTo(ErrorCode.TEMPORARILY_UNAVAILABLE.name());
+        assertThat(response.getBody().path("detail").asString()).contains(reason);
     }
 }

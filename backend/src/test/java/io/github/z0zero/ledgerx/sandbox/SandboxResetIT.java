@@ -141,7 +141,7 @@ class SandboxResetIT extends IntegrationTest {
             workspaces.replace(user.id());
             CompletableFuture<ResponseEntity<JsonNode>> waiting =
                     CompletableFuture.supplyAsync(() -> user.post("/api/v1/wallets", Map.of("name", "Late")));
-            await().until(this::somebodyWaitsForALock);
+            awaitSessionThatWaitsForThisTransaction();
             return waiting;
         });
 
@@ -161,12 +161,6 @@ class SandboxResetIT extends IntegrationTest {
 
     private static ResponseEntity<JsonNode> reset(ApiUser user) {
         return user.post("/api/v1/sandbox/reset", Map.of());
-    }
-
-    private boolean somebodyWaitsForALock() {
-        return jdbc.sql("select exists(select 1 from pg_locks where not granted)")
-                .query(Boolean.class)
-                .single();
     }
 
     /** Every row that belongs to the books of a workspace, including all columns. */
