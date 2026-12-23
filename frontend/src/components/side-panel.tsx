@@ -61,7 +61,9 @@ function DockedPanel(props: PanelProps) {
     <aside
       ref={panelRef}
       aria-labelledby={titleId}
-      className="flex h-full w-panel animate-in flex-col border-l border-divider duration-220 fade-in-0"
+      // Takes the focus from content that is replaced, like a sheet does.
+      tabIndex={-1}
+      className="flex h-full w-panel animate-in flex-col border-l border-divider duration-220 fade-in-0 outline-none"
     >
       <PanelContent heading={(heading) => <h2 id={titleId} {...heading} />} {...props} />
     </aside>

@@ -5,6 +5,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/shell/app-shell";
 import { SidePanel } from "@/components/side-panel";
+import { ErrorState } from "@/components/states";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { stubMediaQueries } from "@/test/media-queries";
 
@@ -13,6 +14,7 @@ const WIDE = "(width >= 75rem)";
 function Page() {
   const [openId, setOpenId] = useState<string>();
   const [hasRequests, setHasRequests] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   return (
     <>
       {hasRequests &&
@@ -25,6 +27,7 @@ function Page() {
       {openId && (
         <SidePanel key={openId} title={`Request ${openId}`} onClose={() => setOpenId(undefined)}>
           <button>Copy request ID</button>
+          {!isLoading && <ErrorState title="Not found" detail="" onRetry={() => setIsLoading(true)} />}
           <Select>
             <SelectTrigger aria-label="Format">
               <SelectValue />
@@ -81,6 +84,15 @@ describe.each([
       expect(trigger("B")).toHaveFocus();
     },
   );
+
+  it("keeps the focus when its content is tried again", async () => {
+    stubMediaQueries(...queries);
+    renderPage();
+    await userEvent.click(trigger("B"));
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole(role, { name: "Request B" })).toHaveFocus();
+  });
 
   it("stays open when Escape closes something inside it", async () => {
     stubMediaQueries(...queries);
