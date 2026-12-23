@@ -14,6 +14,8 @@ class OutcomeClassifierTest {
 
     private static final HttpHeader REPLAYED = new HttpHeader(HttpHeader.IDEMPOTENCY_REPLAYED, "true");
     private static final String TRANSACTION = "{\"id\":\"01a2a190-27a7-773d-a4a9-4f0424dae21b\"}";
+    private static final String SAME_TRANSACTION_IN_OTHER_WORDS =
+            "{\"id\":\"01a2a190-27a7-773d-a4a9-4f0424dae21b\",\"amount\":999999}";
     private static final String OTHER_TRANSACTION = "{\"id\":\"01a2a190-0000-7000-8000-000000000000\"}";
     private static final String DECLINE =
             "{\"code\":\"INSUFFICIENT_FUNDS\",\"transactionId\":\"01a2a190-27a7-773d-a4a9-4f0424dae21b\"}";
@@ -55,6 +57,9 @@ class OutcomeClassifierTest {
 
         assertThat(classify(replay, Samples.answered(Samples.transfer(1, 1), 201, OTHER_TRANSACTION)))
                 .as("another transaction")
+                .isEqualTo(Outcome.ERROR);
+        assertThat(classify(replay, Samples.answered(Samples.transfer(1, 1), 201, SAME_TRANSACTION_IN_OTHER_WORDS)))
+                .as("another description")
                 .isEqualTo(Outcome.ERROR);
         assertThat(classify(replay, Samples.answered(Samples.transfer(1, 1), 422, DECLINE)))
                 .as("another status")

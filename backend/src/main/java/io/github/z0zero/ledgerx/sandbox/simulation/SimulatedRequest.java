@@ -1,6 +1,5 @@
 package io.github.z0zero.ledgerx.sandbox.simulation;
 
-import io.github.z0zero.ledgerx.ledger.Direction;
 import io.github.z0zero.ledgerx.ledger.LedgerEntry;
 import io.github.z0zero.ledgerx.sandbox.simulation.PlannedRequest.Action;
 import java.time.Duration;
@@ -88,35 +87,5 @@ record SimulatedRequest(
                         .toList(),
                 exchange.request(),
                 answer == null ? null : answer.response());
-    }
-
-    /**
-     * Whether the ledger tells another story than the answer. A completed transfer has to move the requested amount between the
-     * requested wallets, everything else has to leave no entries, and only a wallet without enough money may be declined. An
-     * unexpected error promises nothing and is counted on its own.
-     */
-    boolean contradictsLedger(UUID sourceWallet, UUID destinationWallet) {
-        return switch (outcome) {
-            case COMPLETED ->
-                switch (direction) {
-                    case SOURCE_TO_DESTINATION -> !movedBetween(sourceWallet, destinationWallet);
-                    case DESTINATION_TO_SOURCE -> !movedBetween(destinationWallet, sourceWallet);
-                    case null -> true;
-                };
-            case DECLINED -> !entries.isEmpty() || available == null || available >= amount;
-            case REPLAYED, REJECTED, BLOCKED, ROLLED_BACK -> !entries.isEmpty();
-            case ERROR -> false;
-        };
-    }
-
-    private boolean movedBetween(UUID debited, UUID credited) {
-        return entries.size() == 2 && hasEntry(Direction.DEBIT, debited) && hasEntry(Direction.CREDIT, credited);
-    }
-
-    private boolean hasEntry(Direction side, UUID wallet) {
-        return entries.stream()
-                .anyMatch(entry -> entry.direction() == side
-                        && entry.account().id().equals(wallet)
-                        && Objects.equals(entry.amount(), amount));
     }
 }

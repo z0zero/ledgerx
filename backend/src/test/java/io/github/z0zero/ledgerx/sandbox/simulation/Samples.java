@@ -10,6 +10,7 @@ import io.github.z0zero.ledgerx.sandbox.simulation.SimulationRun.RunWallet;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -95,6 +96,19 @@ final class Samples {
         return new Exchange(planned, sent(planned), Answer.of(new ReceivedResponse(status, all, body), JSON), interval);
     }
 
+    /** The answer of a LedgerX that tells the truth about this transfer. */
+    static Exchange answeredTruthfully(PlannedRequest planned, Interval interval, RecordedTransfer transfer) {
+        boolean declined = transfer.availableWhenDeclined() != null;
+        Map<String, Object> body = declined
+                ? Map.of(
+                        "code", "INSUFFICIENT_FUNDS",
+                        "transactionId", transfer.id(),
+                        "requested", transfer.amount(),
+                        "available", transfer.availableWhenDeclined())
+                : Map.of("id", transfer.id(), "amount", transfer.amount(), "entries", transfer.entries());
+        return answered(planned, interval, declined ? 422 : 201, JSON.writeValueAsString(body));
+    }
+
     static Exchange unanswered(PlannedRequest planned) {
         return new Exchange(planned, sent(planned), null, new Interval(0, 1));
     }
@@ -117,6 +131,7 @@ final class Samples {
                 UUID.randomUUID(),
                 requestIdOf(planned),
                 RELEASED_AT.plusMillis(planned.sequence()),
+                amount,
                 null,
                 List.of(
                         new LedgerEntry(1, WALLET_A, Direction.DEBIT, amount, balanceBefore, balanceBefore - amount),
@@ -128,6 +143,7 @@ final class Samples {
                 UUID.randomUUID(),
                 requestIdOf(planned),
                 RELEASED_AT.plusMillis(planned.sequence()),
+                planned.amount(),
                 available,
                 List.of());
     }

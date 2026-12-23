@@ -39,13 +39,16 @@ final class OutcomeClassifier {
         return Outcome.ERROR;
     }
 
+    /** A replay repeats the status and every character of the original answer, which has to be about a transaction. */
     private static boolean isOriginalOf(Exchange replay, Exchange other) {
         return other.answer() != null
                 && !other.answer().replayed()
+                && other.answer().transactionId() != null
                 && Objects.equals(other.planned().keyNumber(), replay.planned().keyNumber())
                 && other.answer().status() == replay.answer().status()
-                && other.answer().transactionId() != null
-                && other.answer().transactionId().equals(replay.answer().transactionId());
+                && Objects.equals(
+                        other.answer().response().body(),
+                        replay.answer().response().body());
     }
 
     /** A crash before anything was written would show nothing about atomicity. */

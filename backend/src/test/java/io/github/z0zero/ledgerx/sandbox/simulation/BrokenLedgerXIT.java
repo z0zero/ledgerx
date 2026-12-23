@@ -15,6 +15,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.proc.BadJWTException;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import io.github.z0zero.ledgerx.ledger.Accounts;
+import io.github.z0zero.ledgerx.ledger.LedgerEntry;
 import io.github.z0zero.ledgerx.ledger.PostingCommand;
 import io.github.z0zero.ledgerx.ledger.PostingEngine;
 import io.github.z0zero.ledgerx.ledger.ReconciliationReport;
@@ -22,6 +23,7 @@ import io.github.z0zero.ledgerx.ledger.Transaction;
 import io.github.z0zero.ledgerx.ledger.TransactionStatus;
 import io.github.z0zero.ledgerx.ledger.TransactionType;
 import io.github.z0zero.ledgerx.payment.IdempotencyKey;
+import io.github.z0zero.ledgerx.payment.PaymentResult;
 import io.github.z0zero.ledgerx.shared.Ids;
 import io.github.z0zero.ledgerx.shared.money.Money;
 import io.github.z0zero.ledgerx.shared.web.ApiException;
@@ -34,10 +36,14 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -153,6 +159,58 @@ class BrokenLedgerXIT extends SimulationIntegrationTest {
         JsonNode run = run(NORMAL_TRANSFER, DEFAULTS);
 
         assertFailed(run, "SOURCE_BALANCE", "DESTINATION_BALANCE", "LEDGER_ENTRIES", "ANSWERS_MATCH_LEDGER");
+    }
+
+    static Stream<Arguments> falseAnswers() {
+        return Stream.of(
+                falseAnswer(
+                        "another transaction",
+                        NORMAL_TRANSFER,
+                        t -> copy(t, Ids.next(), t.amount(), null, t.entries())),
+                falseAnswer("another amount", NORMAL_TRANSFER, t -> copy(t, t.id(), 1, null, t.entries())),
+                falseAnswer("no entries", NORMAL_TRANSFER, t -> copy(t, t.id(), t.amount(), null, List.of())),
+                falseAnswer("another balance", INSUFFICIENT_BALANCE, t -> copy(t, t.id(), t.amount(), 7L, List.of())));
+    }
+
+    /** The money is right, only what the client is told about it is not. */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("falseAnswers")
+    void noticesThatAnAnswerIsNotTrue(String lie, ScenarioId scenario, UnaryOperator<Transaction> falsify) {
+        sabotage.replace("payments.transfer", call -> {
+            PaymentResult truth = (PaymentResult) call.proceed();
+            return new PaymentResult(falsify.apply(truth.transaction()), truth.replayed());
+        });
+
+        assertFailed(run(scenario, DEFAULTS), "ANSWERS_MATCH_LEDGER");
+    }
+
+    @Test
+    void noticesThatARepeatedAnswerIsNotTheOriginalOne() {
+        sabotage.replace("payments.transfer", call -> {
+            PaymentResult result = (PaymentResult) call.proceed();
+            Transaction original = result.transaction();
+            return result.replayed()
+                    ? new PaymentResult(copy(original, original.id(), 1, null, original.entries()), true)
+                    : result;
+        });
+
+        assertFailed(run(DUPLICATE_REQUESTS, DEFAULTS), "REPLAYED", "UNEXPECTED_ERRORS");
+    }
+
+    /** Nothing moved, but the history of the wallet shows a transfer that officially never happened. */
+    @ParameterizedTest
+    @EnumSource(names = {"FAILED_TRANSACTION", "UNAUTHORIZED_ACCESS"})
+    void noticesThatAFailedTransferLeavesATrace(ScenarioId scenario) {
+        sabotage.replace("payments.transfer", call -> {
+            try {
+                return call.proceed();
+            } catch (ApiException failure) {
+                recordDecline((UUID) call.getArguments()[1], (String) call.getArguments()[6]);
+                throw failure;
+            }
+        });
+
+        assertFailed(run(scenario, DEFAULTS), "ANSWERS_MATCH_LEDGER");
     }
 
     @Test
@@ -292,6 +350,45 @@ class BrokenLedgerXIT extends SimulationIntegrationTest {
         JsonNode run = run(LEDGER_RECONCILIATION, Map.of("driftAmount", 7_000));
 
         assertFailed(run, "DRIFT_DETECTED");
+    }
+
+    private static Arguments falseAnswer(String lie, ScenarioId scenario, UnaryOperator<Transaction> falsify) {
+        return Arguments.of(lie, scenario, falsify);
+    }
+
+    private static Transaction copy(
+            Transaction original, UUID id, long amount, Long availableBalance, List<LedgerEntry> entries) {
+        return new Transaction(
+                id,
+                original.type(),
+                original.status(),
+                original.declineReason(),
+                amount,
+                original.currency(),
+                original.debitAccount(),
+                original.creditAccount(),
+                availableBalance,
+                original.note(),
+                original.requestId(),
+                original.origin(),
+                original.correlationId(),
+                original.createdAt(),
+                entries);
+    }
+
+    private void recordDecline(UUID walletId, String requestId) {
+        jdbc.sql("""
+                        insert into ledger_transaction
+                               (id, workspace_id, type, status, decline_reason, amount, currency, debit_account_id,
+                                credit_account_id, available_balance, initiated_by, request_id, created_at)
+                        select gen_random_uuid(), wallet.workspace_id, 'TRANSFER', 'DECLINED', 'INSUFFICIENT_FUNDS',
+                               wallet.balance + 1, 'IDR', wallet.id, funding.id, wallet.balance, owner_id, :requestId, now()
+                          from ledger_account wallet
+                          join workspace on workspace.id = wallet.workspace_id
+                          join ledger_account funding
+                            on funding.workspace_id = wallet.workspace_id and funding.kind = 'FUNDING_SOURCE'
+                         where wallet.id = :walletId
+                        """).param("walletId", walletId).param("requestId", requestId).update();
     }
 
     private static PostingCommand alter(

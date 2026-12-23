@@ -23,7 +23,7 @@ enum CheckCode {
     /** There are exactly two ledger entries for every completed transfer. */
     LEDGER_ENTRIES,
 
-    /** For every single request, the ledger shows what the answer said. Totals alone would miss errors that cancel out. */
+    /** The ledger confirms every single answer, down to ids and balances. Totals alone would miss errors that cancel out. */
     ANSWERS_MATCH_LEDGER,
 
     /** Reconciliation finds no difference. */

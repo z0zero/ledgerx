@@ -79,7 +79,7 @@ class RunObserver {
             entries.computeIfAbsent(row.getObject("transaction_id", UUID.class), id -> new ArrayList<>())
                     .add(toEntry(row));
         });
-        return jdbc.sql("select t.id, t.request_id, t.created_at, t.available_balance"
+        return jdbc.sql("select t.id, t.request_id, t.created_at, t.amount, t.available_balance"
                         + TRANSFERS_OF_RUN
                         + " order by t.created_at, t.id")
                 .params(parameters)
@@ -89,6 +89,7 @@ class RunObserver {
                             id,
                             row.getString("request_id"),
                             row.getObject("created_at", OffsetDateTime.class).toInstant(),
+                            row.getLong("amount"),
                             row.getObject("available_balance", Long.class),
                             entries.getOrDefault(id, List.of()));
                 })

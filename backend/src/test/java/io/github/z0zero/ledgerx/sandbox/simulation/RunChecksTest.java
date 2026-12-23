@@ -317,6 +317,7 @@ class RunChecksTest {
                     UUID.randomUUID(),
                     "req_1",
                     Samples.RELEASED_AT,
+                    1,
                     null,
                     IntStream.range(0, entries).mapToObj(Samples::entry).toList());
         }

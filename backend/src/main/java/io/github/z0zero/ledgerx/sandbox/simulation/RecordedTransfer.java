@@ -19,6 +19,7 @@ record RecordedTransfer(
         UUID id,
         String requestId,
         Instant decidedAt,
+        long amount,
         @Nullable Long availableWhenDeclined,
         List<LedgerEntry> entries) {
 

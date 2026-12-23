@@ -18,13 +18,8 @@ class RunEvaluatorTest {
     private final PlannedRequest second = run.plan().requests().getLast();
     private final RecordedTransfer declined = Samples.declined(first, 20_000);
     private final RecordedTransfer posted = Samples.posted(second, 80_000, 100_000);
-    private final Exchange decline = Samples.answered(
-            first,
-            new Interval(40_000, 30_123_456),
-            422,
-            "{\"code\":\"INSUFFICIENT_FUNDS\",\"transactionId\":\"" + declined.id() + "\"}");
-    private final Exchange completion =
-            Samples.answered(second, new Interval(900_000, 25_000_000), 201, "{\"id\":\"" + posted.id() + "\"}");
+    private final Exchange decline = Samples.answeredTruthfully(first, new Interval(40_000, 30_123_456), declined);
+    private final Exchange completion = Samples.answeredTruthfully(second, new Interval(900_000, 25_000_000), posted);
 
     @Test
     void combinesAnswersAndLedgerIntoAResult() {

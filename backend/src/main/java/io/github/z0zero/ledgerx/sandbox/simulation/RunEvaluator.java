@@ -3,6 +3,7 @@ package io.github.z0zero.ledgerx.sandbox.simulation;
 import io.github.z0zero.ledgerx.sandbox.simulation.SimulationRun.ActualOutcome;
 import io.github.z0zero.ledgerx.sandbox.simulation.SimulationRun.Drift;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -15,13 +16,21 @@ final class RunEvaluator {
 
     static SimulationRun evaluate(
             StartedRun run, RequestLog log, LedgerObservation ledger, @Nullable Drift drift, Instant finishedAt) {
-        List<SimulatedRequest> requests = log.exchanges().stream()
-                .map(exchange -> SimulatedRequest.of(
-                        exchange,
-                        OutcomeClassifier.classify(exchange, log.exchanges()),
-                        ledger.transfersOf(exchange.requestId()),
-                        log.releasedAt()))
-                .toList();
+        List<SimulatedRequest> requests = new ArrayList<>();
+        int mismatchedAnswers = 0;
+        for (Exchange exchange : log.exchanges()) {
+            Outcome outcome = OutcomeClassifier.classify(exchange, log.exchanges());
+            List<RecordedTransfer> recorded = ledger.transfersOf(exchange.requestId());
+            requests.add(SimulatedRequest.of(exchange, outcome, recorded, log.releasedAt()));
+            if (LedgerComparison.contradicts(
+                    exchange,
+                    outcome,
+                    recorded,
+                    run.source().id(),
+                    run.destination().id())) {
+                mismatchedAnswers++;
+            }
+        }
         Map<Outcome, Integer> outcomes = requests.stream()
                 .collect(Collectors.groupingBy(SimulatedRequest::outcome, Collectors.summingInt(request -> 1)));
         ActualOutcome actual = new ActualOutcome(
@@ -30,10 +39,6 @@ final class RunEvaluator {
                 Interval.peakOverlap(log.intervals()),
                 ledger.balances());
         long fundsBefore = run.source().balanceBefore() + run.destination().balanceBefore();
-        int mismatchedAnswers = (int) requests.stream()
-                .filter(request -> request.contradictsLedger(
-                        run.source().id(), run.destination().id()))
-                .count();
         List<Check> checks = RunChecks.evaluate(run.plan(), fundsBefore, actual, mismatchedAnswers, ledger, drift);
         return new SimulationRun(
                 run.id(),
@@ -50,7 +55,7 @@ final class RunEvaluator {
                 run.plan().expected(),
                 actual,
                 checks,
-                requests,
+                List.copyOf(requests),
                 drift);
     }
 }
