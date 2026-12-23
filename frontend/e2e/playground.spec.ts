@@ -35,6 +35,26 @@ test("50 competing transfers: the prediction and the result agree", async ({ pag
   await expect(page.getByRole("heading", { name: "Double spending prevented" })).toBeVisible();
 });
 
+test("going back while a result is replayed shows the final balances of the earlier run", async ({
+  page,
+}) => {
+  await visit(page, "/playground");
+  await run(page);
+  await expect(page.getByRole("heading", { name: "Double spending prevented" })).toBeVisible();
+  const earlierRun = page.url();
+
+  await page.getByRole("button", { name: "Run again" }).click();
+  await expect(page).not.toHaveURL(earlierRun);
+  await expect(page.getByRole("heading", { name: "Simulation running" })).toBeVisible();
+  await page.goBack();
+
+  await expect(page).toHaveURL(earlierRun);
+  await expect(page.getByRole("heading", { name: "Double spending prevented" })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main).toContainText(/Wallet A\s*Rp20\.000\s*Before Rp100\.000/);
+  await expect(main).toContainText(/Wallet B\s*Rp80\.000\s*Before Rp0/);
+});
+
 const scenarios = [
   ["Normal transfer", "Transfer completed"],
   ["Insufficient balance", "Overdraft prevented"],
