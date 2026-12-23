@@ -18,6 +18,8 @@ interface PaymentFormOptions<Draft, Input> {
   next: (draft: Draft) => Draft;
 }
 
+const NOT_SENT = "not-sent";
+
 /**
  * The form of a payment. What was sent stays as it is until there is a clear answer. Only the same payment can be repeated without
  * moving the money twice, so nobody may change it by accident before trying again.
@@ -42,12 +44,15 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
   function submit(input: Input) {
     // The code of another page is still loading. That page would open without waiting for the answer.
     if (navigation.state !== "idle") {
-      toast.error("No funds moved", {
-        id: "not-sent",
-        description: "Another page is opening, so nothing was sent.",
+      toast.error(isUnclear ? "Not sent again" : "Nothing was sent", {
+        id: NOT_SENT,
+        description: isUnclear
+          ? "Another page is opening. The earlier attempt may or may not have gone through."
+          : "Another page is opening.",
       });
       return;
     }
+    toast.dismiss(NOT_SENT);
     payment.mutate(input, {
       onSuccess: () => {
         setUnanswered(undefined);

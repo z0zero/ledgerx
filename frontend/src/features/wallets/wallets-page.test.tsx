@@ -592,14 +592,33 @@ describe("a transfer", () => {
   });
 
   it("is not sent any more when another page is about to open", async () => {
-    const { server, leave } = await visit("/wallets", { [TRANSFER]: json(posted, { status: 201 }) });
+    const { server, leave } = await visit("/wallets", {
+      [TRANSFER]: [noConnection(), json(posted, { status: 201 })],
+    });
+    const notices = () => screen.queryAllByText(/^(Nothing was sent|Not sent again)$/);
     await fillIn("25000");
     await leave("/slow");
-
     await send();
-
-    expect(await screen.findByText("Another page is opening, so nothing was sent.")).toBeVisible();
+    await send();
+    expect(await screen.findByText("Another page is opening.")).toBeVisible();
+    expect(notices().map(({ textContent }) => textContent)).toEqual(["Nothing was sent"]);
     expect(server.callsOf(TRANSFER)).toHaveLength(0);
+
+    // Somebody wants to stay after all. Now it is sent, so the notice would be wrong.
+    await leave("/wallets");
+    await send();
+    await screen.findByRole("button", { name: "Try again" });
+    await waitFor(() => expect(notices()).toHaveLength(0));
+
+    await leave("/slow");
+    await press("Try again");
+    expect(
+      await screen.findByText(
+        "Another page is opening. The earlier attempt may or may not have gone through.",
+      ),
+    ).toBeVisible();
+    expect(notices().map(({ textContent }) => textContent)).toEqual(["Not sent again"]);
+    expect(server.callsOf(TRANSFER)).toHaveLength(1);
   });
 
   it("does not hold the application back when the user has changed", async () => {
