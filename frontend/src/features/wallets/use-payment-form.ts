@@ -21,6 +21,9 @@ interface PaymentFormOptions<Draft, Input extends object> {
   parse: (draft: Draft) => Parsed<Input, Draft>;
   /** What the fields show after a payment with these values. */
   next: (draft: Draft) => Draft;
+  /** What the buttons say. */
+  labels: { send: string; startNew: string };
+  onClose: () => void;
 }
 
 const NOT_SENT = "not-sent";
@@ -32,7 +35,8 @@ const NOT_SENT = "not-sent";
 export function usePaymentForm<Draft extends { amount: unknown }, Input extends object>(
   options: PaymentFormOptions<Draft, Input>,
 ) {
-  const { movement, payment, openPayments, belongsHere, initial, draftOf, parse, next } = options;
+  const { movement, payment, openPayments, belongsHere, initial, draftOf, parse, next, labels, onClose } =
+    options;
   const { isLeaving, isStaying } = useAnswerBeforeLeaving(payment);
   const navigation = useNavigation();
   /** What was sent without getting a clear answer. */
@@ -63,7 +67,8 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input extends 
   }
 
   function send(input: Input) {
-    // The callbacks are only called while the form is on the screen. An answer that nobody gets to see does not settle a payment.
+    // The panel cannot be closed before the answer, and the callbacks are not called any more when the page has been left. So only
+    // an answer that somebody gets to see settles a payment.
     payment.mutate(input, {
       onSuccess: ({ status, isReplay }) => {
         openPayments.settle(input);
@@ -118,7 +123,7 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input extends 
     },
     errors,
     formProps,
-    /** Counts the payments that are made here, one after the other. */
+    /** Goes up when another payment is started from here. The fields begin again, and the focus goes to the amount. */
     round,
     startNew,
     /** Whether the money may have moved although there was no answer. Then the fields must not be changed. */
@@ -130,6 +135,9 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input extends 
       pending: payment.isPending,
       isLeaving,
       problem: describeProblem(),
+      ...(isUnclear
+        ? { action: "Try again", cancel: labels.startNew, onCancel: startNew }
+        : { action: labels.send, onCancel: onClose }),
     },
   };
 }

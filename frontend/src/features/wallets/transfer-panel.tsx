@@ -31,6 +31,8 @@ export function TransferPanel({ wallets, source, transfer, onClose }: TransferPa
       draftOf,
       parse: (values) => parseTransfer(values, wallets),
       next: (sent) => ({ ...sent, amount: null, note: "" }),
+      labels: { send: "Transfer", startNew: "New transfer" },
+      onClose,
     });
 
   if (transfer.data) {
@@ -52,17 +54,7 @@ export function TransferPanel({ wallets, source, transfer, onClose }: TransferPa
   }
   const available = wallets.find(({ id }) => id === draft.sourceWalletId)?.balance;
   return (
-    <SidePanel
-      title="Transfer"
-      onClose={onClose}
-      footer={
-        isUnclear ? (
-          <FormFooter {...footerProps} action="Try again" cancel="New transfer" onCancel={startNew} />
-        ) : (
-          <FormFooter {...footerProps} action="Transfer" onCancel={onClose} />
-        )
-      }
-    >
+    <SidePanel title="Transfer" onClose={onClose} footer={<FormFooter {...footerProps} />}>
       <form key={round} {...formProps} className="grid gap-6">
         <WalletSelect
           label="From"

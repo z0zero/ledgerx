@@ -20,17 +20,18 @@ interface AddFundsPanelProps {
 }
 
 export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
-  const { draft, change, errors, isUnclear, isStaying, round, startNew, formProps, footerProps } =
-    usePaymentForm({
-      movement: "topUp",
-      payment: topUp,
-      openPayments: openTopUps,
-      belongsHere: ({ walletId }) => walletId === wallet.id,
-      initial: EMPTY,
-      draftOf: ({ amount }) => ({ amount }),
-      parse: (values) => parseTopUp(wallet.id, values),
-      next: () => EMPTY,
-    });
+  const { draft, change, errors, isUnclear, isStaying, round, formProps, footerProps } = usePaymentForm({
+    movement: "topUp",
+    payment: topUp,
+    openPayments: openTopUps,
+    belongsHere: ({ walletId }) => walletId === wallet.id,
+    initial: EMPTY,
+    draftOf: ({ amount }) => ({ amount }),
+    parse: (values) => parseTopUp(wallet.id, values),
+    next: () => EMPTY,
+    labels: { send: "Add funds", startNew: "New amount" },
+    onClose,
+  });
 
   if (topUp.data) {
     return (
@@ -49,13 +50,7 @@ export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
       title="Add funds"
       subtitle={wallet.name}
       onClose={onClose}
-      footer={
-        isUnclear ? (
-          <FormFooter {...footerProps} action="Try again" cancel="New amount" onCancel={startNew} />
-        ) : (
-          <FormFooter {...footerProps} action="Add funds" onCancel={onClose} />
-        )
-      }
+      footer={<FormFooter {...footerProps} />}
     >
       <form key={round} {...formProps} className="grid gap-4">
         <MoneyField
