@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
+import java.net.URISyntaxException;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -32,10 +33,19 @@ public class Problems {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(code.status(), detail);
         problem.setType(URI.create(code.type()));
         problem.setTitle(code.title());
-        problem.setInstance(URI.create(request.getRequestURI()));
+        problem.setInstance(addressOf(request));
         problem.setProperty("code", code.name());
         problem.setProperty("requestId", RequestId.of(request));
         return problem;
+    }
+
+    /** Null if the address does not follow the standard. Web servers are less strict and accept {@code //}, for example. */
+    private static @Nullable URI addressOf(HttpServletRequest request) {
+        try {
+            return new URI(request.getRequestURI());
+        } catch (URISyntaxException exception) {
+            return null;
+        }
     }
 
     /** Writes a problem from a place where no message converter runs, such as the security filter chain. */

@@ -2,10 +2,15 @@ package io.github.z0zero.ledgerx.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.z0zero.ledgerx.shared.Ids;
 import io.github.z0zero.ledgerx.testsupport.ApiUser;
 import io.github.z0zero.ledgerx.testsupport.IntegrationTest;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +37,41 @@ class ProblemResponsesIT extends IntegrationTest {
                 user.send(HttpMethod.PUT, "/api/v1/activity", Map.of(), headers -> {}), ErrorCode.METHOD_NOT_ALLOWED);
         assertProblem(user.get("/api/v1/activity?limit=0"), ErrorCode.VALIDATION_FAILED);
         assertProblem(user.get("/api/v1/activity?limit=many"), ErrorCode.VALIDATION_FAILED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "/api/v1/ledger/transactions?query=%ff",
+                "/actuator/health?anything=%ff",
+                "/api/v1/activity;limit=5"
+            })
+    void explainsThatAnAddressCannotBeRead(String address) {
+        assertProblem(newUser().getUnencoded(address), ErrorCode.MALFORMED_REQUEST);
+    }
+
+    /** Also keeps forms on other sites away, because they cannot send JSON. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "text/plain",
+                "application/x-www-form-urlencoded",
+                "multipart/form-data",
+                "application/*+json",
+                "*/*"
+            })
+    void everyOperationWithABodyAcceptsNothingButJson(String contentType) {
+        ApiUser user = newUser();
+        List<String> paths = user.get("/v3/api-docs").getBody().path("paths").properties().stream()
+                .filter(path -> path.getValue().has("post"))
+                .map(path -> path.getKey().replace("{id}", Ids.next().toString()))
+                .toList();
+
+        assertThat(paths).hasSizeGreaterThan(5).allSatisfy(path -> {
+            ResponseEntity<JsonNode> response = user.send(
+                    HttpMethod.POST, path, "{}", headers -> headers.set(HttpHeaders.CONTENT_TYPE, contentType));
+            assertProblem(response, ErrorCode.UNSUPPORTED_MEDIA_TYPE);
+        });
     }
 
     @Test

@@ -109,7 +109,8 @@ change, `detail` explains it to a person and may.
 contains `totalItems`.
 
 **Request ids.** Every answer has an `X-Request-Id`. The same id is in the log and in the ledger transaction that the
-request created, and the ledger can be searched for it.
+request created, and the ledger can be searched for it. The only exceptions are requests that are not valid HTTP, which
+the web server turns away before LedgerX sees them.
 
 **Other people's data.** A wallet, transaction or simulation that belongs to somebody else answers 404, exactly like one
 that does not exist.

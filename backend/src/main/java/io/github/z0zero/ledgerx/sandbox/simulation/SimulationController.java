@@ -20,6 +20,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -55,7 +56,7 @@ class SimulationController {
         return new ScenarioList(ScenarioCatalog.all());
     }
 
-    @PostMapping("/simulations/preview")
+    @PostMapping(path = "/simulations/preview", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             operationId = "previewSimulation",
             summary = "Preview a simulation",
@@ -64,7 +65,7 @@ class SimulationController {
         return SimulationPreview.of(planOf(request));
     }
 
-    @PostMapping("/simulations")
+    @PostMapping(path = "/simulations", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
             operationId = "runSimulation",
             summary = "Run a simulation",

@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSourceResolvable;
@@ -53,6 +54,14 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler
     ResponseEntity<ProblemDetail> handle(MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
         return respondInvalid(List.of(new FieldProblem(exception.getName(), "has an invalid value")), request);
+    }
+
+    /** Reading any parameter fails if one of them is not encoded correctly, for example {@code ?query=%ff}. */
+    @ExceptionHandler
+    ResponseEntity<ProblemDetail> handle(InvalidParameterException exception, HttpServletRequest request) {
+        ProblemDetail problem = problems.create(
+                ErrorCode.MALFORMED_REQUEST, "The parameters in the address are not encoded correctly.", request);
+        return respond(ErrorCode.MALFORMED_REQUEST, problem, null);
     }
 
     /** Left to Spring Security, which knows whether the caller is anonymous or lacks a permission. */

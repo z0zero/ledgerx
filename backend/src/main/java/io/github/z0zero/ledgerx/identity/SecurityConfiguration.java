@@ -22,6 +22,7 @@ import org.springframework.security.oauth2.server.resource.web.DefaultBearerToke
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -77,6 +78,16 @@ class SecurityConfiguration {
                 PathPatternRequestMatcher.pathPattern("/actuator/health/**"));
         BearerTokenResolver authorizationHeader = new DefaultBearerTokenResolver();
         return request -> withoutToken.matches(request) ? null : authorizationHeader.resolve(request);
+    }
+
+    /** Answers what the firewall of Spring Security refuses, such as addresses with an encoded slash or a semicolon. */
+    @Bean
+    RequestRejectedHandler requestRejectedHandler(Problems problems) {
+        return (request, response, exception) -> problems.write(
+                ErrorCode.MALFORMED_REQUEST,
+                "The address or a header contains characters that are not allowed.",
+                request,
+                response);
     }
 
     /** Stores the name of the algorithm with every hash, so it can be replaced one day without locking anybody out. */

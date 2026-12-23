@@ -1,5 +1,6 @@
 package io.github.z0zero.ledgerx.testsupport;
 
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.util.Map;
 import java.util.UUID;
@@ -50,6 +51,11 @@ public final class ApiUser {
 
     public ResponseEntity<JsonNode> get(String path) {
         return client.get().uri(path).retrieve().toEntity(JsonNode.class);
+    }
+
+    /** Sends the address exactly as it is. Usually everything that needs encoding gets encoded. */
+    public ResponseEntity<JsonNode> getUnencoded(String address) {
+        return client.get().uri(URI.create(address)).retrieve().toEntity(JsonNode.class);
     }
 
     public ResponseEntity<JsonNode> post(String path, Object body) {

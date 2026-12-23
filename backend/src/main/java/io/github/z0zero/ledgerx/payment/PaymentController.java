@@ -25,6 +25,7 @@ import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -79,7 +80,7 @@ class PaymentController {
         }
     }
 
-    @PostMapping("/wallets/{id}/top-ups")
+    @PostMapping(path = "/wallets/{id}/top-ups", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(operationId = "topUpWallet", summary = "Add virtual funds to a wallet")
     @MoneyMovement
     @ApiErrors({
@@ -102,7 +103,7 @@ class PaymentController {
                 response);
     }
 
-    @PostMapping("/transfers")
+    @PostMapping(path = "/transfers", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(operationId = "transfer", summary = "Transfer money between two of your wallets", description = """
                     A transfer that exceeds the balance is declined with `INSUFFICIENT_FUNDS`. This decision is final and \
                     recorded in the ledger, so repeating the request with the same key declines it again.""")
