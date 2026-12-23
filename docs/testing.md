@@ -71,13 +71,13 @@ Measured on 23 December 2026 in a Linux container with 4 CPUs and 16 GB of memor
 
 | Suite                                            | Result                                     |
 | ------------------------------------------------ | ------------------------------------------ |
-| Backend, unit tests                              | 347 passed                                 |
+| Backend, unit tests                              | 346 passed                                 |
 | Backend, integration tests against PostgreSQL 18 | 356 passed                                 |
-| Frontend, unit and component tests               | 620 passed                                 |
-| End to end, desktop and mobile, with axe         | 96 passed, 3 skipped                       |
+| Frontend, unit and component tests               | 652 passed                                 |
+| End to end, desktop and mobile, with axe         | 105 passed, 4 skipped                      |
 | Line and branch coverage of the backend (JaCoCo) | 98.7 % and 94.1 %, report in `target/site` |
 
-The three skipped tests run on desktop only: phones have no keyboard to navigate with, and two of the tests go through
+The four skipped tests run on desktop only: phones have no keyboard to navigate with, and two of the tests go through
 all common widths by themselves.
 
 Coverage tells which code was executed, not whether a mistake in it would be noticed. `BrokenLedgerXIT` tests that. It
@@ -95,9 +95,9 @@ and every tenth one is sent twice. The test fails if
 
 | Transfers per second          | Duration | Median | 95 % below | 99 % below | Correct answers |
 | ----------------------------- | -------- | ------ | ---------- | ---------- | --------------- |
-| 100, the default              | 60 s     | 6 ms   | 9 ms       | 13 ms      | all of 6,602    |
-| 400                           | 20 s     | 4 ms   | 9 ms       | 64 ms      | all of 8,802    |
-| 1,500 requested, 900 answered | 15 s     | 103 ms | 230 ms     | 299 ms     | all of 13,753   |
+| 100, the default              | 60 s     | 5 ms   | 8 ms       | 11 ms      | all of 6,600    |
+| 400                           | 20 s     | 4 ms   | 8 ms       | 15 ms      | all of 8,802    |
+| 1,500 requested, 810 answered | 15 s     | 112 ms | 255 ms     | 319 ms     | all of 12,648   |
 
 The last run asks for more than the machine can do, which k6 shares with LedgerX. It gets slower, but not wrong. The
 environment variables `RATE` and `DURATION` choose other values. k6 talks to the backend directly, because nginx limits
