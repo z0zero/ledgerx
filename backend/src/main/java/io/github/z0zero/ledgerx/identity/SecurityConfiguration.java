@@ -90,7 +90,7 @@ class SecurityConfiguration {
     RequestRejectedHandler requestRejectedHandler(Problems problems) {
         return (request, response, exception) -> problems.write(
                 ErrorCode.MALFORMED_REQUEST,
-                "The address or a header contains characters that are not allowed.",
+                "The method, the address or a header of the request is not allowed.",
                 request,
                 response);
     }

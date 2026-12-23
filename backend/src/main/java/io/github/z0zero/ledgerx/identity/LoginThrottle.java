@@ -40,7 +40,7 @@ class LoginThrottle {
      */
     Optional<User> attempt(String email, Supplier<Optional<User>> check) {
         RateLimit failures = failuresByEmail.get(email, address -> new RateLimit(FAILURES_ALLOWED, PERIOD, clock));
-        Instant attempt = failures.acquire("Too many failed attempts for this email address. Try again later.");
+        Instant attempt = failures.acquire("Too many attempts to sign in with this email address. Try again later.");
         boolean failed = false;
         try {
             Optional<User> user = check.get();
