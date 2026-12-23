@@ -3,7 +3,8 @@ import { Check, Minus } from "lucide-react";
 import { ArrowLink } from "@/components/arrow-link";
 import { StatusDisc } from "@/components/status";
 import { Button } from "@/components/ui/button";
-import type { Uuid } from "@/lib/api/types";
+import type { Transaction, Uuid } from "@/lib/api/types";
+import { formatTime } from "@/lib/format";
 
 interface OutcomeProps {
   tone: "success" | "warning";
@@ -33,10 +34,11 @@ export function Outcome({ tone, title, isStaying, children }: OutcomeProps) {
 }
 
 /** Without it, somebody who means to pay the same amount a second time would believe that it has happened. */
-export function ReplayNote({ children }: { children?: string }) {
+export function ReplayNote({ transaction, children }: { transaction: Transaction; children?: string }) {
   return (
     <p className="mt-4 text-subtitle text-muted-foreground">
-      An earlier attempt had already gone through, so the money moved only once. {children}
+      An earlier attempt from {formatTime(transaction.createdAt)} had already gone through, so no money moved
+      this time. {children}
     </p>
   );
 }

@@ -87,8 +87,8 @@ test("a transfer whose answer got lost can be sent again, and the money moves on
   await expect(transfer.getByRole("textbox", { name: "Amount" })).not.toBeEditable();
   await transfer.getByRole("button", { name: "Try again" }).click();
 
-  await expect(transfer.getByText("Transfer completed")).toBeVisible();
-  await expect(transfer.getByText("the money moved only once")).toBeVisible();
+  await expect(transfer.getByRole("heading", { name: "Already completed" })).toBeVisible();
+  await expect(transfer.getByText("so no money moved this time")).toBeVisible();
   await transfer.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("link", { name: /Wallet A/ })).toContainText("Rp75.000");
   await expect(page.getByRole("link", { name: /Wallet B/ })).toContainText("Rp25.000");
@@ -110,7 +110,7 @@ test("a transfer whose answer got lost does not move the money again later eithe
 
   await sendTransfer(page, "30000");
 
-  await expect(transfer.getByText("the money moved only once")).toBeVisible();
+  await expect(transfer.getByText("so no money moved this time")).toBeVisible();
   await transfer.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("link", { name: /Wallet A/ })).toContainText("Rp60.000");
   await expect(page.getByRole("link", { name: /Wallet B/ })).toContainText("Rp40.000");

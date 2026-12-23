@@ -16,6 +16,7 @@ import type {
   WalletTransaction,
   WalletTransactionPage,
 } from "@/lib/api/types";
+import { formatTime } from "@/lib/format";
 import { stubMediaQueries } from "@/test/media-queries";
 import { heldBack, json, noConnection, problem, scriptFetch, type Reply } from "@/test/scripted-fetch";
 
@@ -352,7 +353,8 @@ it("shows no old balance as the new one when an earlier attempt had already adde
   await userEvent.type(amount(), "50000{Enter}");
   await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByText(/^An earlier attempt had already gone through/)).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "Already added" })).toBeVisible();
+  expect(screen.getByText(/^An earlier attempt from .* so no money moved this time\.$/)).toBeVisible();
   expect(screen.queryByText("New balance")).not.toBeInTheDocument();
 });
 
@@ -516,10 +518,10 @@ describe("a transfer", () => {
     await fillIn("25000");
     await send();
 
-    expect(await screen.findByText("Transfer completed")).toBeVisible();
     // Somebody may have meant this one as a second transfer, and may have moved other money since then.
-    expect(screen.getByText(/^An earlier attempt had already gone through/)).toHaveTextContent(
-      "The balances below are from that moment.",
+    expect(await screen.findByRole("heading", { name: "Already completed" })).toBeVisible();
+    expect(screen.getByText(/^An earlier attempt/)).toHaveTextContent(
+      `An earlier attempt from ${formatTime(posted.createdAt)} had already gone through, so no money moved this time. The balances below are from that moment.`,
     );
     const [first, second, other, last] = keysOf(server.callsOf(TRANSFER));
     expect(first).toBeTruthy();
@@ -573,7 +575,7 @@ describe("a transfer", () => {
 
   it.each<[string, Reply, string]>([
     ["was declined", overdraft, "Transfer declined"],
-    ["had already gone through", json(posted, REPLAYED), "An earlier attempt had already gone through"],
+    ["had already gone through", json(posted, REPLAYED), "so no money moved this time"],
     ["has no clear answer", noConnection(), "It is safe to try again: the money cannot move twice."],
   ])("that %s keeps the page, because somebody has to see that", async (_, reply, message) => {
     const held = heldBack(reply);
@@ -688,8 +690,8 @@ describe("the answer to a payment next to the page", () => {
 
   it.each([
     ["Transfer", TRANSFER, "Transfer declined", overdraft],
-    ["Transfer", TRANSFER, "Transfer completed", json(posted, REPLAYED)],
-    ["Add funds to Wallet A", TOP_UP_A, "Funds added", json(funded, REPLAYED)],
+    ["Transfer", TRANSFER, "Already completed", json(posted, REPLAYED)],
+    ["Add funds to Wallet A", TOP_UP_A, "Already added", json(funded, REPLAYED)],
   ])(
     "gets the focus when it keeps another page from opening: %s, %s, %s",
     async (button, route, title, reply) => {

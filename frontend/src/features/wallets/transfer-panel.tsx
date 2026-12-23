@@ -156,11 +156,18 @@ function transactionIdOf(result: TransferResult) {
 
 function TransferOutcome({ result, isStaying }: { result: TransferResult; isStaying: boolean }) {
   if (result.status === "POSTED") {
+    const { transaction, isReplay } = result;
     return (
-      <Outcome tone="success" title="Transfer completed" isStaying={isStaying}>
-        {result.isReplay && <ReplayNote>The balances below are from that moment.</ReplayNote>}
+      <Outcome
+        tone="success"
+        title={isReplay ? "Already completed" : "Transfer completed"}
+        isStaying={isStaying}
+      >
+        {isReplay && (
+          <ReplayNote transaction={transaction}>The balances below are from that moment.</ReplayNote>
+        )}
         <div className="mt-8">
-          <CompletedFlow transaction={result.transaction} />
+          <CompletedFlow transaction={transaction} />
         </div>
       </Outcome>
     );

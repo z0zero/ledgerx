@@ -79,8 +79,8 @@ function FundsAdded({ payment, isStaying }: { payment: PostedPayment; isStaying:
   const { transaction, isReplay } = payment;
   const wallet = transaction.entries.find(({ account }) => account.kind === "WALLET");
   return (
-    <Outcome tone="success" title="Funds added" isStaying={isStaying}>
-      {isReplay && <ReplayNote />}
+    <Outcome tone="success" title={isReplay ? "Already added" : "Funds added"} isStaying={isStaying}>
+      {isReplay && <ReplayNote transaction={transaction} />}
       <div className="mt-6">
         <DetailList>
           <DetailRow label="Added">
