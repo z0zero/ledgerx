@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { api, ApiError, hasCode, read, retryDelay } from "@/lib/api/client";
-import { isOutcomeUnknown, submitOnce } from "@/lib/api/idempotency";
+import { isOutcomeUnknown, submitOnce, type Attempt } from "@/lib/api/idempotency";
 import { queryKeys } from "@/lib/api/queries";
 import type {
   Rupiah,
@@ -66,10 +66,11 @@ export function useTopUp() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ walletId, amount }: TopUp) =>
-      submitOnce({ walletId, amount }, (key) =>
+      submitOnce({ walletId, amount }, (attempt) =>
         readPayment(
+          attempt,
           api.POST("/api/v1/wallets/{id}/top-ups", {
-            params: { path: { id: walletId }, header: { "Idempotency-Key": key } },
+            params: { path: { id: walletId }, header: { "Idempotency-Key": attempt.idempotencyKey } },
             body: { amount },
           }),
         ),
@@ -84,7 +85,7 @@ export function useTransfer() {
   return useMutation({
     mutationFn: async ({ sourceWalletId, destinationWalletId, amount, note }: Transfer) => {
       const transfer = { sourceWalletId, destinationWalletId, amount, note };
-      const send = () => submitOnce(transfer, (key) => sendTransfer(transfer, key));
+      const send = () => submitOnce(transfer, (attempt) => sendTransfer(transfer, attempt));
       const answer = await send();
       // Only now it is known that the earlier attempt was declined. The wallet may have enough money in the meantime, so this
       // attempt gets a key and a decision of its own.
@@ -96,11 +97,12 @@ export function useTransfer() {
   });
 }
 
-async function sendTransfer(transfer: Transfer, idempotencyKey: string): Promise<TransferResult> {
+async function sendTransfer(transfer: Transfer, attempt: Attempt): Promise<TransferResult> {
   try {
     return await readPayment(
+      attempt,
       api.POST("/api/v1/transfers", {
-        params: { header: { "Idempotency-Key": idempotencyKey } },
+        params: { header: { "Idempotency-Key": attempt.idempotencyKey } },
         body: transfer,
       }),
     );
@@ -108,7 +110,7 @@ async function sendTransfer(transfer: Transfer, idempotencyKey: string): Promise
     if (error instanceof ApiError && error.problem.code === "INSUFFICIENT_FUNDS") {
       const { transactionId, requested, available, detail } = error.problem;
       if (transactionId !== undefined && requested !== undefined && available !== undefined) {
-        const isReplay = isReplayed(error.headers);
+        const isReplay = isReplayed(attempt, error.headers);
         return { status: "DECLINED", transactionId, requested, available, detail, isReplay };
       }
     }
@@ -117,15 +119,17 @@ async function sendTransfer(transfer: Transfer, idempotencyKey: string): Promise
 }
 
 async function readPayment(
+  attempt: Attempt,
   call: Promise<{ data?: Transaction; response: Response }>,
 ): Promise<PostedPayment> {
   const transaction = await read(call);
   const { response } = await call;
-  return { status: "POSTED", transaction, isReplay: isReplayed(response.headers) };
+  return { status: "POSTED", transaction, isReplay: isReplayed(attempt, response.headers) };
 }
 
-function isReplayed(headers: Headers) {
-  return headers.get("Idempotency-Replayed") === "true";
+/** When a connection breaks, some browsers send a request twice without telling anybody. That is still the first attempt. */
+function isReplayed({ isRepetition }: Attempt, headers: Headers) {
+  return isRepetition && headers.get("Idempotency-Replayed") === "true";
 }
 
 export function useRunSimulation() {

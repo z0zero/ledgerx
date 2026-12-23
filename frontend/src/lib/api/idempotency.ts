@@ -12,6 +12,12 @@ export function isOutcomeUnknown(error: unknown) {
   return status >= 500 || status === 401 || status === 429;
 }
 
+export interface Attempt {
+  idempotencyKey: string;
+  /** Whether there was an earlier one without a clear answer. */
+  isRepetition: boolean;
+}
+
 /** The keys of all payments without a clear answer. Somebody may leave the page and send one of them again later. */
 export const unanswered = new Map<string, string>();
 
@@ -19,19 +25,20 @@ export const unanswered = new Map<string, string>();
  * Sends a payment with an idempotency key. It keeps the key for as long as its outcome is unknown, so sending it again cannot
  * move the money twice, whatever else was sent in the meantime. After a clear answer the same payment is a new one.
  */
-export async function submitOnce<Answer>(payment: object, send: (idempotencyKey: string) => Promise<Answer>) {
+export async function submitOnce<Answer>(payment: object, send: (attempt: Attempt) => Promise<Answer>) {
   const content = JSON.stringify(payment);
-  const key = unanswered.get(content) ?? createKey();
-  unanswered.set(content, key);
+  const isRepetition = unanswered.has(content);
+  const idempotencyKey = unanswered.get(content) ?? createKey();
+  unanswered.set(content, idempotencyKey);
 
   const settle = () => {
     // By now the same payment may have been sent again with another key.
-    if (unanswered.get(content) === key) {
+    if (unanswered.get(content) === idempotencyKey) {
       unanswered.delete(content);
     }
   };
   try {
-    const answer = await send(key);
+    const answer = await send({ idempotencyKey, isRepetition });
     settle();
     return answer;
   } catch (error) {

@@ -13,8 +13,8 @@ beforeEach(() => unanswered.clear());
 /** Submits and returns the key that was used. The outcome is either an error or a success. */
 async function keyOf(payment: object, outcome?: Error) {
   let used = "";
-  const answer = submitOnce(payment, (key) => {
-    used = key;
+  const answer = submitOnce(payment, ({ idempotencyKey }) => {
+    used = idempotencyKey;
     return outcome ? Promise.reject(outcome) : Promise.resolve("done");
   });
   if (outcome) {

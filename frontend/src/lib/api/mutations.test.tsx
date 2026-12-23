@@ -188,11 +188,27 @@ describe("a transfer", () => {
     await expect(server.requests[0]?.json()).resolves.toEqual({ ...TRANSFER, note: "Rent" });
   });
 
-  it("is recognized when an earlier attempt had already been posted", async () => {
-    const answer = json({ id: "t1" }, { status: 201, headers: { "Idempotency-Replayed": "true" } });
-    scriptFetch({ "POST /api/v1/transfers": answer });
+  const REPLAYED = { "Idempotency-Replayed": "true" };
+  const postedBefore = json({ id: "t1" }, { status: 201, headers: REPLAYED });
 
-    await expect(mount(useTransfer)(TRANSFER)).resolves.toMatchObject({ status: "POSTED", isReplay: true });
+  it("is recognized when an earlier attempt had already been posted", async () => {
+    scriptFetch({ "POST /api/v1/transfers": [noConnection(), postedBefore] });
+    const transfer = mount(useTransfer);
+
+    await transfer(TRANSFER);
+
+    await expect(transfer(TRANSFER)).resolves.toMatchObject({ status: "POSTED", isReplay: true });
+  });
+
+  it.each([
+    ["posted", postedBefore, "POSTED"],
+    ["declined", declinedWith(REPLAYED), "DECLINED"],
+  ])("that was %s has one result, even if the browser had to send it twice", async (_, reply, status) => {
+    const server = scriptFetch({ "POST /api/v1/transfers": reply });
+
+    await expect(mount(useTransfer)(TRANSFER)).resolves.toMatchObject({ status, isReplay: false });
+
+    expect(server.requests).toHaveLength(1);
   });
 
   it("is declined, which is a result and not an error", async () => {

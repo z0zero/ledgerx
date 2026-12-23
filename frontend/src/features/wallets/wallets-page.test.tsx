@@ -567,13 +567,14 @@ describe("a transfer", () => {
 
   it.each<[string, Reply, string]>([
     ["was declined", overdraft, "Transfer declined"],
-    ["repeats an earlier one", json(posted, REPLAYED), "An earlier attempt had already gone through"],
+    ["had already gone through", json(posted, REPLAYED), "An earlier attempt had already gone through"],
     ["has no clear answer", noConnection(), "It is safe to try again: the money cannot move twice."],
   ])("that %s keeps the page, because somebody has to see that", async (_, reply, message) => {
     const held = heldBack(reply);
-    const { address, leave } = await visit("/wallets", { [TRANSFER]: held.reply });
+    const { address, leave } = await visit("/wallets", { [TRANSFER]: [noConnection(), held.reply] });
     await fillIn("25000");
     await send();
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await leave();
     held.release();
 
