@@ -1,5 +1,10 @@
-import type { TransactionFilter } from "@/lib/api/queries";
-import type { TransactionSource, TransactionStatus, TransactionType, Uuid } from "@/lib/api/types";
+import type {
+  TransactionFilter,
+  TransactionSource,
+  TransactionStatus,
+  TransactionType,
+  Uuid,
+} from "@/lib/api/types";
 
 /** What the page shows. All of it is in the URL, so reloading, going back and sharing a link work. */
 export interface LedgerView {

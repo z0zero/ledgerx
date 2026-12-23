@@ -5,7 +5,13 @@ import { createMemoryRouter, RouterProvider, type RouterNavigateOptions } from "
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Component } from "@/features/wallets/wallets-page";
 import { createQueryClient } from "@/lib/api/query-client";
-import type { Page, Transaction, Wallet, WalletList, WalletTransaction } from "@/lib/api/types";
+import type {
+  Transaction,
+  Wallet,
+  WalletList,
+  WalletTransaction,
+  WalletTransactionPage,
+} from "@/lib/api/types";
 import { stubMediaQueries } from "@/test/media-queries";
 import { heldBack, json, noConnection, problem, scriptFetch, type Reply } from "@/test/scripted-fetch";
 
@@ -107,7 +113,7 @@ const historyOf =
       size,
       totalItems: transactions.length,
       totalPages: Math.ceil(transactions.length / size),
-    } satisfies Page<WalletTransaction>);
+    } satisfies WalletTransactionPage);
   };
 
 /** Opens the page for a demo user, unless the script says otherwise, and waits until everything is loaded. */

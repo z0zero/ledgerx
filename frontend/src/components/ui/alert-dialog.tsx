@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 const AlertDialog = AlertDialogPrimitive.Root;
 const AlertDialogTitle = AlertDialogPrimitive.Title;
 const AlertDialogDescription = AlertDialogPrimitive.Description;
-const AlertDialogAction = AlertDialogPrimitive.Action;
 const AlertDialogCancel = AlertDialogPrimitive.Cancel;
 
 function AlertDialogContent({ className, ...props }: ComponentProps<typeof AlertDialogPrimitive.Content>) {
@@ -23,11 +22,4 @@ function AlertDialogContent({ className, ...props }: ComponentProps<typeof Alert
   );
 }
 
-export {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogTitle,
-};
+export { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle };

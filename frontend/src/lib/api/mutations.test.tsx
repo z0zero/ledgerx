@@ -19,7 +19,6 @@ import {
   scenariosQuery,
   simulationPreviewQuery,
   simulationRunQuery,
-  simulationRunsQuery,
   transactionQuery,
   transactionsQuery,
   walletQuery,
@@ -55,7 +54,6 @@ const cached = {
   activity: activityQuery(8),
   scenarios: scenariosQuery(),
   preview: simulationPreviewQuery(SIMULATION),
-  runs: simulationRunsQuery(10),
   "older run": simulationRunQuery("r0"),
   metrics: metricsQuery(),
   health: healthQuery(),
@@ -105,7 +103,7 @@ const TRANSFER_AFFECTS = [
   "reconciliation",
   "activity",
 ];
-const RUN_AFFECTS = ["ledger", "filtered ledger", "reconciliation", "activity", "runs"];
+const RUN_AFFECTS = ["ledger", "filtered ledger", "reconciliation", "activity"];
 
 describe("every write outdates exactly what it changes", () => {
   const writes: [name: string, route: string, write: () => Promise<unknown>, affected: string[]][] = [

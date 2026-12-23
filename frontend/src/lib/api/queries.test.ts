@@ -8,7 +8,6 @@ import {
   scenariosQuery,
   simulationPreviewQuery,
   simulationRunQuery,
-  simulationRunsQuery,
   transactionQuery,
   transactionsQuery,
   walletQuery,
@@ -86,7 +85,6 @@ describe("every query", () => {
     ["GET /api/v1/activity?limit=6", activityQuery(6)],
     ["GET /api/v1/sandbox/scenarios", scenariosQuery()],
     ["POST /api/v1/sandbox/simulations/preview", simulationPreviewQuery(PREVIEW)],
-    ["GET /api/v1/sandbox/simulations?limit=10", simulationRunsQuery(10)],
     ["GET /api/v1/sandbox/simulations/r1", simulationRunQuery("r1")],
     ["GET /api/v1/system/metrics", metricsQuery()],
     ["GET /actuator/health", healthQuery()],
@@ -119,7 +117,6 @@ describe("every query", () => {
       scenariosQuery(),
       simulationPreviewQuery(PREVIEW),
       simulationPreviewQuery({ ...PREVIEW, config: {} }),
-      simulationRunsQuery(10),
       simulationRunQuery("1"),
       metricsQuery(),
       healthQuery(),
@@ -265,12 +262,6 @@ describe("polling", () => {
 
   it.each([
     ["a run", "/api/v1/sandbox/simulations/r1", simulationRunQuery("r1"), run],
-    [
-      "the list of runs",
-      "/api/v1/sandbox/simulations",
-      simulationRunsQuery(10),
-      (status: string) => ({ runs: [run(status), run("FAILED")] }),
-    ],
     [
       "the activity",
       "/api/v1/activity",

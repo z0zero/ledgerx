@@ -133,7 +133,6 @@ export function useRunSimulation() {
     // The wallets of a run are its own, so the wallets of the user did not change.
     onSettled: (_, error) =>
       refreshAfter(error, queryClient, [
-        queryKeys.runList,
         queryKeys.transactionSearch,
         queryKeys.reconciliation,
         queryKeys.activity,
