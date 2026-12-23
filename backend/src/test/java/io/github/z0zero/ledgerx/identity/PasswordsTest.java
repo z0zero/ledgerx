@@ -96,7 +96,7 @@ class PasswordsTest {
         }
 
         @Test
-        void turnsAwayWhoeverFindsTooManyOthersWaiting() {
+        void turnsAwayWhoeverFindsTooManyOthersWaiting() throws InterruptedException {
             List<Thread> waiting = Stream.generate(() -> Thread.ofPlatform().start(() -> passwords.hash("next")))
                     .limit(20)
                     .toList();
@@ -105,6 +105,10 @@ class PasswordsTest {
             assertRefused();
 
             assertThat(waiting).as("they came first and still wait").allMatch(Thread::isAlive);
+            finish.countDown();
+            for (Thread thread : waiting) {
+                thread.join();
+            }
         }
 
         private void assertRefused() {
