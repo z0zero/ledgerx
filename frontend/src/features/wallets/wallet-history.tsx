@@ -161,7 +161,8 @@ function HistoryRow({ transaction }: { transaction: WalletTransaction }) {
         <span className="block">
           {type === "TOP_UP" ? transactionName(type) : `${isIncoming ? "From" : "To"} ${counterparty}`}
         </span>
-        {note && <span className="block text-small text-muted-foreground">{note}</span>}
+        {/* Takes the room there is without asking for more, so a long note does not move the other columns. */}
+        {note && <span className="block w-0 min-w-full text-small text-muted-foreground">{note}</span>}
       </TableCell>
       {/* Without a sign and crossed out, because this money never moved. */}
       <TableCell className={cn(columns.amount, isDeclined && "text-subtle-foreground line-through")}>

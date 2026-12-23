@@ -101,7 +101,7 @@ function JournalGroup({ transaction, isOpen, link }: JournalGroupProps) {
         </td>
         <td
           role="cell"
-          className={cn(cell, "col-span-2 flex flex-wrap items-center gap-x-3 @2xl:col-span-1 @2xl:pr-0")}
+          className={cn(cell, "col-span-2 flex flex-wrap items-center gap-x-3 @2xl:col-span-1 @2xl:pr-2")}
         >
           {/* The area of the link is the whole group. */}
           <Link

@@ -117,7 +117,8 @@ function PanelContent({ heading, title, subtitle, onClose, footer, openerRef, ch
         {children}
       </div>
       {footer && (
-        <footer className="mr-6 ml-7.25 flex flex-wrap items-center justify-between gap-4 border-t border-divider pt-5.5 pb-[calc(--spacing(8.5)+env(safe-area-inset-bottom))]">
+        // On very small phones the buttons are below each other.
+        <footer className="mr-6 ml-7.25 flex flex-wrap items-center justify-between gap-4 border-t border-divider pt-5.5 pb-[calc(--spacing(8.5)+env(safe-area-inset-bottom))] max-[22.5rem]:*:grow">
           {footer}
         </footer>
       )}

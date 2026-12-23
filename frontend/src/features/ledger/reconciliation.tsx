@@ -37,7 +37,7 @@ export function Reconciliation() {
           {report ? formatRupiah(report.totalCredits) : <Skeleton className="my-[0.1lh] h-[0.8lh] w-42" />}
         </Kpi>
       </KpiStrip>
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-x-10 gap-y-4 pl-3 max-md:pl-0">
+      <div className="mt-7 flex flex-wrap items-center justify-between gap-x-10 gap-y-4 pr-inset pl-3 max-md:pl-0">
         <div className="min-w-0 grow basis-md text-label text-pretty text-muted-foreground">
           <p>Reconciling adds up all entries again and compares the result with the stored balances.</p>
           <div role="status">
