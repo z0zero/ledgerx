@@ -1,5 +1,4 @@
-# syntax=docker/dockerfile:1
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.9.16-eclipse-temurin-21 AS build
 WORKDIR /workspace
 COPY pom.xml ./
 COPY src ./src
@@ -7,7 +6,7 @@ COPY src ./src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests -Dspotless.check.skip package
 RUN java -Djarmode=tools -jar target/ledgerx.jar extract --layers --destination target/layers
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21.0.13.1_2-jre-alpine
 RUN addgroup -S ledgerx && adduser -S -G ledgerx ledgerx
 WORKDIR /app
 # Dependencies change less often than the application, so they get their own layers.
