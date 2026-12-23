@@ -27,6 +27,7 @@ const WALLETS = "GET /api/v1/wallets";
 const CREATE = "POST /api/v1/wallets";
 const HISTORY_A = "GET /api/v1/wallets/a/transactions";
 const HISTORY_B = "GET /api/v1/wallets/b/transactions";
+const HISTORY_C = "GET /api/v1/wallets/c/transactions";
 const TOP_UP_A = "POST /api/v1/wallets/a/top-ups";
 const TRANSFER = "POST /api/v1/transfers";
 
@@ -194,6 +195,7 @@ const history = (wallet: string) => screen.getByRole("table", { name: `Transacti
 const panel = (name: string) => within(screen.getByRole("dialog", { name }));
 const amount = () => screen.getByRole("textbox", { name: "Amount" });
 const note = () => screen.getByRole("textbox", { name: "Note (optional)" });
+const chosenWallets = () => screen.getAllByRole("combobox").map(({ textContent }) => textContent);
 const keysOf = (requests: Request[]) => requests.map((request) => request.headers.get("Idempotency-Key"));
 
 beforeEach(() => {
@@ -411,6 +413,11 @@ describe("a transfer", () => {
     await userEvent.type(amount(), rupiah);
   }
 
+  async function chooseDestination(wallet: string) {
+    await userEvent.click(screen.getByRole("combobox", { name: "To" }));
+    await userEvent.click(screen.getByRole("option", { name: new RegExp(wallet) }));
+  }
+
   const send = () => userEvent.click(panel("Transfer").getByRole("button", { name: "Transfer" }));
 
   it("announces an overdraft and sends it anyway", async () => {
@@ -511,7 +518,7 @@ describe("a transfer", () => {
   ])("without an answer is repeated as it was, even if %s is gone", async (_, address, label, left) => {
     const { server } = await visit(address, {
       [WALLETS]: [listOf(walletA, walletB), listOf(...left)],
-      "GET /api/v1/wallets/c/transactions": historyOf(),
+      [HISTORY_C]: historyOf(),
       [TRANSFER]: [noConnection(), problem(404, "WALLET_NOT_FOUND")],
     });
     await fillIn("25000");
@@ -653,6 +660,28 @@ describe("a transfer", () => {
     expect(amount()).toHaveValue("");
   });
 
+  it("that is set aside makes room for one from the wallet on the page", async () => {
+    const { leave } = await visit("/wallets", {
+      [WALLETS]: listOf(walletA, walletB, walletC),
+      [HISTORY_C]: historyOf(),
+      [TRANSFER]: noConnection(),
+    });
+    await press("Transfer");
+    await chooseDestination("Wallet B");
+    await userEvent.type(amount(), "25000");
+    await send();
+    await screen.findByRole("button", { name: "Try again" });
+    await press("Close");
+    await leave("/wallets?wallet=c");
+    await press("Transfer");
+    expect(chosenWallets()).toEqual(["Wallet A", "Wallet B"]);
+
+    await press("New transfer");
+
+    expect(chosenWallets()).toEqual(["Wallet C", "Choose a wallet"]);
+    expect(amount()).toHaveValue("");
+  });
+
   it("that had been declined gets a decision of its own when it is sent again", async () => {
     const declinedBefore = problem(422, "INSUFFICIENT_FUNDS", {
       transactionId: "t2",
@@ -785,15 +814,19 @@ describe("a transfer", () => {
   });
 
   it("goes on between the same wallets", async () => {
-    await visit("/wallets?wallet=b", { [TRANSFER]: json(posted, { status: 201 }) });
-    await fillIn("25000");
+    await visit("/wallets?wallet=b", {
+      [WALLETS]: listOf(walletA, walletB, walletC),
+      [TRANSFER]: json(posted, { status: 201 }),
+    });
+    await press("Transfer");
+    await chooseDestination("Wallet C");
+    await userEvent.type(amount(), "25000");
     await send();
     await userEvent.click(await screen.findByRole("button", { name: "New transfer" }));
 
     expect(amount()).toHaveFocus();
     expect(amount()).toHaveValue("");
-    expect(screen.getByRole("combobox", { name: "From" })).toHaveTextContent("Wallet B");
-    expect(screen.getByRole("combobox", { name: "To" })).toHaveTextContent("Wallet A");
+    expect(chosenWallets()).toEqual(["Wallet B", "Wallet C"]);
   });
 });
 

@@ -97,7 +97,7 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input extends 
     }
     payment.reset();
     setUnanswered(undefined);
-    restart(next(draft));
+    restart(unanswered ? initial : next(draft));
     setRound((current) => current + 1);
   }
 
