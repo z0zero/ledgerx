@@ -38,7 +38,7 @@ function ActivityList({ items }: { items: ActivityItem[] }) {
         title="Nothing has happened yet."
         action={
           <Button asChild variant="outline">
-            <Link to="/wallets">Create your first wallet</Link>
+            <Link to="/wallets">Go to your wallets</Link>
           </Button>
         }
       />

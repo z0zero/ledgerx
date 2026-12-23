@@ -117,7 +117,7 @@ describe("a configuration that cannot be sent", () => {
     const panel = within(screen.getByRole("complementary", { name: "Configure" }));
     await userEvent.click(panel.getByRole("button", { name: "Run simulation" }));
 
-    expect(await amount()).toHaveAccessibleDescription("Enter an amount between Rp1 and Rp1.000.000.000");
+    expect(await amount()).toHaveAccessibleDescription("Enter an amount between Rp1 and Rp1.000.000.000.");
     expect(await amount()).toHaveFocus();
     expect(screen.getByText("Last valid configuration")).toBeVisible();
     expect(screen.getByText("2 requests × Rp80.000")).toBeInTheDocument();

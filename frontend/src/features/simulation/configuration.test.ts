@@ -128,18 +128,18 @@ describe("validateConfiguration", () => {
   it("says what an input accepts", () => {
     const config = { ...concurrent.defaults, startingBalance: 1_000_000_001, amount: 0, requestCount: 51 };
     expect(validateConfiguration(config, concurrent)).toEqual({
-      startingBalance: "Enter a balance between Rp0 and Rp1.000.000.000",
-      amount: "Enter an amount between Rp1 and Rp1.000.000.000",
-      requestCount: "Enter a number between 2 and 50",
+      startingBalance: "Enter a balance between Rp0 and Rp1.000.000.000.",
+      amount: "Enter an amount between Rp1 and Rp1.000.000.000.",
+      requestCount: "Enter a number between 2 and 50.",
     });
   });
 
   it("asks for inputs that are empty or not a whole number", () => {
     const config = { ...duplicates.defaults, amount: null, requestCount: 2.5, idempotency: null };
     expect(validateConfiguration(config, duplicates)).toEqual({
-      amount: "Enter an amount between Rp1 and Rp1.000.000.000",
-      requestCount: "Enter a number between 2 and 50",
-      idempotency: "Choose one of the options",
+      amount: "Enter an amount between Rp1 and Rp1.000.000.000.",
+      requestCount: "Enter a number between 2 and 50.",
+      idempotency: "Choose one of the options.",
     });
   });
 });

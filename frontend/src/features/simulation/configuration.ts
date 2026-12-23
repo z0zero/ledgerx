@@ -170,16 +170,16 @@ function messageFor(field: ConfigurationField, config: SimulationConfig) {
       const noun = field.name === "startingBalance" ? "a balance" : "an amount";
       return isWithin(config[field.name], field.range)
         ? undefined
-        : `Enter ${noun} between ${formatRupiah(min)} and ${formatRupiah(max)}`;
+        : `Enter ${noun} between ${formatRupiah(min)} and ${formatRupiah(max)}.`;
     }
     case "stepper": {
       const { min, max } = field.range;
       return isWithin(config[field.name], field.range)
         ? undefined
-        : `Enter a number between ${formatCount(min)} and ${formatCount(max)}`;
+        : `Enter a number between ${formatCount(min)} and ${formatCount(max)}.`;
     }
     case "choice":
-      return config[field.name] === null ? "Choose one of the options" : undefined;
+      return config[field.name] === null ? "Choose one of the options." : undefined;
     case "switch":
       return undefined;
   }

@@ -3,7 +3,7 @@ import { FlaskConical } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-/** Says on every page that no real money is involved. */
+/** Says on every page what this is, and that no real money is involved. */
 export function SandboxHint({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -34,7 +34,7 @@ export function SandboxHint({ className }: { className?: string }) {
           }
         }}
       >
-        Virtual funds only. Nothing here moves real money.
+        LedgerX shows how a ledger keeps every transfer correct. All funds are virtual.
       </TooltipContent>
     </Tooltip>
   );
