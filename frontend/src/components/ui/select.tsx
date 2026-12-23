@@ -10,7 +10,7 @@ function SelectTrigger({ className, children, ...props }: ComponentProps<typeof 
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        "flex h-14 w-full min-w-0 items-center justify-between gap-3 rounded-control border border-input bg-field pr-3 pl-5.25 text-left text-body transition-colors duration-150 hover:bg-highlight/60 active:bg-highlight disabled:opacity-50 aria-invalid:border-danger data-placeholder:text-subtle-foreground touch:min-h-touch",
+        "flex h-14 w-full min-w-0 items-center justify-between gap-3 rounded-control border border-input bg-field pr-3 pl-5.25 text-left text-body transition-colors duration-150 hover:bg-highlight/60 active:bg-highlight disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-danger data-placeholder:text-subtle-foreground touch:min-h-touch",
         className,
       )}
       {...props}
