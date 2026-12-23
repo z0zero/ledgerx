@@ -1,0 +1,65 @@
+package io.github.z0zero.ledgerx.payment;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.z0zero.ledgerx.shared.web.ErrorCode;
+import io.github.z0zero.ledgerx.testsupport.ApiUser;
+import io.github.z0zero.ledgerx.testsupport.Concurrently;
+import io.github.z0zero.ledgerx.testsupport.IntegrationTest;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+
+class LockTimeoutIT extends IntegrationTest {
+
+    @Autowired
+    TransactionTemplate inTransaction;
+
+    /**
+     * The same PostgreSQL condition surfaces as different exceptions: the account lock is taken through JPA, the claim through
+     * JDBC. Both must tell the client that it can simply try again.
+     */
+    @Test
+    void givesUpWaitingWithARetryableAnswer() {
+        ApiUser user = newUser();
+        UUID source = user.openWallet("Source", 100_000);
+        UUID lockedSource = user.openWallet("Locked source", 100_000);
+        UUID destination = user.openWallet("Destination");
+
+        List<ResponseEntity<JsonNode>> responses = inTransaction.execute(status -> {
+            jdbc.sql("select id from ledger_account where id = :id for no key update")
+                    .param("id", lockedSource)
+                    .query(UUID.class)
+                    .single();
+            jdbc.sql("""
+                            insert into idempotency_record
+                                   (workspace_id, idempotency_key, request_hash, transaction_id, created_at)
+                            values (:workspaceId, 'claimed-key', repeat('0', 64), gen_random_uuid(), now())
+                            """).param("workspaceId", user.workspaceId()).update();
+            status.setRollbackOnly();
+            return Concurrently.run(
+                    2,
+                    index -> index == 0
+                            ? user.transfer(lockedSource, destination, 1_000, "locked-account")
+                            : user.transfer(source, destination, 1_000, "claimed-key"));
+        });
+
+        assertThat(responses).allSatisfy(response -> {
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+            assertThat(response.getBody().path("code").asString()).isEqualTo(ErrorCode.TEMPORARILY_UNAVAILABLE.name());
+            assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("1");
+        });
+        assertThat(user.transfer(lockedSource, destination, 1_000, "locked-account")
+                        .getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        assertThat(user.transfer(source, destination, 1_000, "claimed-key").getStatusCode())
+                .isEqualTo(HttpStatus.CREATED);
+        assertThat(user.balanceOf(destination)).isEqualTo(2_000);
+    }
+}
