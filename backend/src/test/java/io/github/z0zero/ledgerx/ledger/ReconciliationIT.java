@@ -8,12 +8,15 @@ import io.github.z0zero.ledgerx.shared.Ids;
 import io.github.z0zero.ledgerx.testsupport.ApiUser;
 import io.github.z0zero.ledgerx.testsupport.Concurrently;
 import io.github.z0zero.ledgerx.testsupport.IntegrationTest;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -104,6 +107,22 @@ class ReconciliationIT extends IntegrationTest {
         });
     }
 
+    /** Everything adds up, only the wallet has spent more than it had. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void detectsABalanceBelowZero(boolean isPaidBack) {
+        inUnprotectedCopyOfTheLedger(copy -> {
+            RawLedger unprotected = new RawLedger(copy, user);
+            unprotected.insertTransfer(source, destination, 1_500_000, -500_000, 2_500_000);
+            if (isPaidBack) {
+                unprotected.insertTransfer(destination, source, 1_500_000, 1_000_000, 1_000_000);
+            }
+
+            assertThat(failures(new Reconciliation(copy, Clock.systemUTC()).run(user.workspaceId())))
+                    .containsExactly(CheckCode.NO_NEGATIVE_BALANCES);
+        });
+    }
+
     /** Without a single snapshot, a transfer that commits between two queries would look like a discrepancy. */
     @Test
     void reportsNoFalseAlarmsWhileMoneyIsMoving() {
@@ -134,10 +153,14 @@ class ReconciliationIT extends IntegrationTest {
         });
 
         assertThat(report.balanced()).isFalse();
-        assertThat(report.checks())
-                .filteredOn(check -> !check.passed())
-                .extracting(Check::code)
-                .containsExactly(expected);
+        assertThat(failures(report)).containsExactly(expected);
+    }
+
+    private static List<CheckCode> failures(ReconciliationReport report) {
+        return report.checks().stream()
+                .filter(check -> !check.passed())
+                .map(Check::code)
+                .toList();
     }
 
     private static Map<CheckCode, Boolean> results(ReconciliationReport report) {

@@ -7,13 +7,16 @@ import io.github.z0zero.ledgerx.identity.Scopes;
 import io.github.z0zero.ledgerx.shared.Ids;
 import io.github.z0zero.ledgerx.workspace.WorkspaceService;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -89,6 +92,27 @@ public abstract class IntegrationTest {
                                 .optional(),
                         Optional::isPresent)
                 .get();
+    }
+
+    /**
+     * Works on a copy of the ledger without checks, foreign keys and triggers, so a test can write what the database would
+     * refuse. Queries on this connection find the copy instead of the original. Nobody else sees it, and it does not outlive
+     * the test.
+     */
+    protected static void inUnprotectedCopyOfTheLedger(Consumer<JdbcClient> work) {
+        try (SingleConnectionDataSource connection = new SingleConnectionDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword(), true)) {
+            JdbcClient copy = JdbcClient.create(connection);
+            for (String table : List.of("ledger_account", "ledger_transaction", "ledger_entry")) {
+                copy.sql("create temporary table %1$s (like public.%1$s including indexes)".formatted(table))
+                        .update();
+                copy.sql("insert into pg_temp.%1$s select * from public.%1$s".formatted(table))
+                        .update();
+            }
+            copy.sql("alter table ledger_entry alter column id set default nextval('public.ledger_entry_id_seq')")
+                    .update();
+            work.accept(copy);
+        }
     }
 
     /** The same user with other permissions. */

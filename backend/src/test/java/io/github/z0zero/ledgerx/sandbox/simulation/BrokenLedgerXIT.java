@@ -331,26 +331,38 @@ class BrokenLedgerXIT extends SimulationIntegrationTest {
 
     @Test
     void noticesThatReconciliationOverlooksAnError() {
-        sabotage.replace("reconciliation.run", call -> {
-            ReconciliationReport report = (ReconciliationReport) call.proceed();
-            return new ReconciliationReport(
-                    true,
-                    report.checkedAt(),
-                    report.durationMs(),
-                    report.accountsChecked(),
-                    report.transactionsChecked(),
-                    report.entriesChecked(),
-                    report.totalDebits(),
-                    report.totalCredits(),
-                    report.walletBalances(),
-                    report.fundingBalance(),
-                    List.of(),
-                    List.of());
-        });
+        sabotage.replace("reconciliation.run", call -> withVerdict(true, (ReconciliationReport) call.proceed()));
 
         JsonNode run = run(LEDGER_RECONCILIATION, Map.of("driftAmount", 7_000));
 
         assertFailed(run, "DRIFT_DETECTED");
+    }
+
+    /** One of the two wallets belongs to somebody else, and only the books of that person are wrong. */
+    @Test
+    void noticesThatTheBooksOfOneWalletOwnerDoNotBalance() {
+        sabotage.replace("reconciliation.run", call -> {
+            boolean isMine = user.workspaceId().equals(call.getArguments()[0]);
+            return withVerdict(isMine, (ReconciliationReport) call.proceed());
+        });
+
+        assertFailed(run(UNAUTHORIZED_ACCESS, DEFAULTS), "LEDGER_BALANCED");
+    }
+
+    private static ReconciliationReport withVerdict(boolean balanced, ReconciliationReport report) {
+        return new ReconciliationReport(
+                balanced,
+                report.checkedAt(),
+                report.durationMs(),
+                report.accountsChecked(),
+                report.transactionsChecked(),
+                report.entriesChecked(),
+                report.totalDebits(),
+                report.totalCredits(),
+                report.walletBalances(),
+                report.fundingBalance(),
+                List.of(),
+                List.of());
     }
 
     private static Arguments falseAnswer(String lie, ScenarioId scenario, UnaryOperator<Transaction> falsify) {

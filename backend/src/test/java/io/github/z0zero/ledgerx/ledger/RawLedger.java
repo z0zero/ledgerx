@@ -1,5 +1,6 @@
 package io.github.z0zero.ledgerx.ledger;
 
+import io.github.z0zero.ledgerx.shared.Ids;
 import io.github.z0zero.ledgerx.testsupport.ApiUser;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -41,6 +42,16 @@ record RawLedger(JdbcClient jdbc, ApiUser user) {
                 .param("amount", amount)
                 .param("balanceAfter", balanceAfter)
                 .update();
+    }
+
+    /** A posted transfer with everything that belongs to it. */
+    void insertTransfer(UUID source, UUID destination, long amount, long sourceAfter, long destinationAfter) {
+        UUID id = Ids.next();
+        insertTransaction(id, amount, source, destination);
+        insertEntry(id, source, "DEBIT", amount, sourceAfter);
+        insertEntry(id, destination, "CREDIT", amount, destinationAfter);
+        setBalance(source, sourceAfter);
+        setBalance(destination, destinationAfter);
     }
 
     void setBalance(UUID account, long balance) {
