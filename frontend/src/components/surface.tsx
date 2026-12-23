@@ -39,8 +39,9 @@ export function SurfaceHeader({ title, subtitle, icon, action }: SurfaceHeaderPr
         subtitle && "md:-mt-3",
       )}
     >
-      <div className="flex min-w-0 items-center gap-7.5 max-md:gap-5">
-        {icon}
+      <div className="flex min-w-0 gap-7.5 max-md:gap-5">
+        {/* Next to the first line, however many lines the title and the sentence below it have. */}
+        {icon && <span className="flex h-lh shrink-0 items-center text-title">{icon}</span>}
         <div className="min-w-0">
           <h2 className="text-title font-semibold tracking-[-0.01em]">{title}</h2>
           {subtitle && <p className="mt-0.5 text-subtitle text-muted-foreground">{subtitle}</p>}
