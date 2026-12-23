@@ -148,10 +148,11 @@ class SimulationRuns {
                                         select w.id
                                           from wallet w
                                          where w.name = :name
-                                           and (w.simulation_run_id = :runId
-                                                or w.id in (select t.credit_account_id
-                                                              from ledger_transaction t
-                                                             where t.correlation_id = :runId and t.type = 'TOP_UP'))
+                                           and w.id in (select id from wallet where simulation_run_id = :runId
+                                                        union all
+                                                        select credit_account_id
+                                                          from ledger_transaction
+                                                         where correlation_id = :runId and type = 'TOP_UP')
                                         """)
                                 .param("name", planned.name())
                                 .param("runId", runId)

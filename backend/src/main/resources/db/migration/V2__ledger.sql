@@ -34,6 +34,7 @@ CREATE TABLE ledger_transaction (
     note              varchar(140),
     -- Groups transactions created by one process, for example a simulation run.
     correlation_id    uuid,
+    -- For audits. The application itself never reads it.
     initiated_by      uuid         NOT NULL REFERENCES app_user (id),
     request_id        varchar(64)  NOT NULL,
     created_at        timestamptz  NOT NULL,
@@ -80,4 +81,3 @@ CREATE TABLE ledger_entry (
         FOREIGN KEY (account_id, workspace_id) REFERENCES ledger_account (id, workspace_id)
 );
 CREATE INDEX ledger_entry_account_idx ON ledger_entry (account_id, id DESC);
-CREATE INDEX ledger_entry_workspace_idx ON ledger_entry (workspace_id);

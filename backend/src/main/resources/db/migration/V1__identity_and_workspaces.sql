@@ -26,7 +26,6 @@ CREATE TABLE auth_session (
     CONSTRAINT auth_session_token_hash_unique UNIQUE (token_hash),
     CONSTRAINT auth_session_expires_after_creation CHECK (expires_at > created_at)
 );
-CREATE INDEX auth_session_user_idx ON auth_session (user_id);
 
 -- A workspace is the isolation boundary: every wallet, account, transaction and simulation belongs to exactly one.
 -- Resetting the sandbox archives the workspace and opens a new one, so ledger records never have to be deleted.
@@ -40,4 +39,3 @@ CREATE TABLE workspace (
     CONSTRAINT workspace_archived_at_matches_status CHECK ((status = 'ARCHIVED') = (archived_at IS NOT NULL))
 );
 CREATE UNIQUE INDEX workspace_one_active_per_owner ON workspace (owner_id) WHERE status = 'ACTIVE';
-CREATE INDEX workspace_owner_idx ON workspace (owner_id);
