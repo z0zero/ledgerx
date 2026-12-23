@@ -20,7 +20,8 @@ class LoginThrottle {
     static final int FAILURES_ALLOWED = 10;
     static final Duration PERIOD = Duration.ofMinutes(15);
 
-    private static final int ADDRESSES_REMEMBERED = 10_000;
+    /** At most about 35 MB. With fewer addresses, a flood of others would soon make it forget the one under attack. */
+    private static final int ADDRESSES_REMEMBERED = 100_000;
 
     private final Cache<String, RateLimit> failuresByEmail = Caffeine.newBuilder()
             .maximumSize(ADDRESSES_REMEMBERED)
