@@ -20,7 +20,7 @@ interface AddFundsPanelProps {
 }
 
 export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
-  const { draft, change, errors, isUnclear, formProps, footerProps } = usePaymentForm({
+  const { draft, change, errors, isUnclear, isStaying, formProps, footerProps } = usePaymentForm({
     movement: "topUp",
     payment: topUp,
     initial: EMPTY,
@@ -36,7 +36,7 @@ export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
         onClose={onClose}
         footer={<OutcomeFooter transactionId={topUp.data.transaction.id} action="Done" onAction={onClose} />}
       >
-        <FundsAdded {...topUp.data} />
+        <FundsAdded payment={topUp.data} isStaying={isStaying} />
       </SidePanel>
     );
   }
@@ -75,10 +75,11 @@ export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
   );
 }
 
-function FundsAdded({ transaction, isReplay }: PostedPayment) {
+function FundsAdded({ payment, isStaying }: { payment: PostedPayment; isStaying: boolean }) {
+  const { transaction, isReplay } = payment;
   const wallet = transaction.entries.find(({ account }) => account.kind === "WALLET");
   return (
-    <Outcome tone="success" title="Funds added">
+    <Outcome tone="success" title="Funds added" isStaying={isStaying}>
       {isReplay && <ReplayNote />}
       <div className="mt-6">
         <DetailList>

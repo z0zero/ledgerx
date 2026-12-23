@@ -6,7 +6,7 @@ import { isOutcomeUnknown } from "@/lib/api/idempotency";
 import type { TransferResult } from "@/lib/api/mutations";
 import { useForm, type Parsed } from "@/lib/hooks/use-form";
 
-type Payment<Input> = UseMutationResult<Pick<TransferResult, "status">, Error, Input>;
+type Payment<Input> = UseMutationResult<Pick<TransferResult, "status" | "isReplay">, Error, Input>;
 
 interface PaymentFormOptions<Draft, Input> {
   movement: Movement;
@@ -25,7 +25,7 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
   options: PaymentFormOptions<Draft, Input>,
 ) {
   const { movement, payment, initial, parse, next } = options;
-  const isLeaving = useAnswerBeforeLeaving(payment);
+  const { isLeaving, isStaying } = useAnswerBeforeLeaving(payment);
   const [isUnclear, setIsUnclear] = useState(false);
   const { draft, change, restart, errors, failure, formProps } = useForm({
     initial,
@@ -56,6 +56,8 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
     formProps,
     /** Whether the money may have moved although there was no answer. Then the fields must not be changed. */
     isUnclear,
+    /** Whether the answer is the reason why another page does not open. */
+    isStaying,
     footerProps: {
       formId: formProps.id,
       pending: payment.isPending,
@@ -68,7 +70,7 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
 
 /**
  * Another page opens only when there is an answer, otherwise nobody would learn what became of the money, and might send it again.
- * After anything but a completed payment this page stays, because the answer needs attention.
+ * After anything but a payment that went through just now this page stays, because the answer needs attention.
  */
 function useAnswerBeforeLeaving<Input>({ isPending, data }: Payment<Input>) {
   const blocker = useBlocker(
@@ -78,14 +80,16 @@ function useAnswerBeforeLeaving<Input>({ isPending, data }: Payment<Input>) {
       // The application itself leaves the page like this, for example because the user has changed.
       historyAction !== NavigationType.Replace,
   );
+  const isAsExpected = data?.status === "POSTED" && !data.isReplay;
   useEffect(() => {
     if (blocker.state === "blocked" && !isPending) {
-      if (data?.status === "POSTED") {
+      if (isAsExpected) {
         blocker.proceed();
       } else {
         blocker.reset();
       }
     }
-  }, [blocker, isPending, data]);
-  return blocker.state === "blocked";
+  }, [blocker, isPending, isAsExpected]);
+  const isLeaving = blocker.state === "blocked";
+  return { isLeaving, isStaying: isLeaving && !isPending && !isAsExpected };
 }

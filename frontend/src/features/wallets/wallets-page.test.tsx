@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, type RouterNavigateOptions } from "react-router";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DockContext } from "@/components/shell/dock-context";
 import { Toaster } from "@/components/ui/sonner";
 import { Component } from "@/features/wallets/wallets-page";
 import { createQueryClient } from "@/lib/api/query-client";
@@ -165,7 +166,9 @@ async function visit(address: string, script: Record<string, Reply | Reply[]> = 
   );
   const { container } = render(
     <QueryClientProvider client={createQueryClient()}>
-      <RouterProvider router={router} />
+      <DockContext value={document.body}>
+        <RouterProvider router={router} />
+      </DockContext>
       <Toaster />
     </QueryClientProvider>,
   );
@@ -184,7 +187,7 @@ const amount = () => screen.getByRole("textbox", { name: "Amount" });
 const keysOf = (requests: Request[]) => requests.map((request) => request.headers.get("Idempotency-Key"));
 
 beforeEach(() => {
-  // Panels cover the page here, because docking them takes the shell.
+  // Panels cover the page, unless a test needs them next to it.
   stubMediaQueries();
 });
 
@@ -526,6 +529,7 @@ describe("a transfer", () => {
 
   it.each<[string, Reply, string]>([
     ["was declined", overdraft, "Transfer declined"],
+    ["repeats an earlier one", json(posted, REPLAYED), "An earlier attempt had already gone through"],
     ["has no clear answer", noConnection(), "It is safe to try again: the money cannot move twice."],
   ])("that %s keeps the page, because somebody has to see that", async (_, reply, message) => {
     const held = heldBack(reply);
@@ -540,6 +544,27 @@ describe("a transfer", () => {
     expect(address()).toBe("/wallets");
     await leave();
     expect(screen.getByText("Another page")).toBeVisible();
+  });
+
+  it.each([
+    ["stays with somebody who has moved on to the page", false],
+    ["goes to the answer when that is why another page does not open", true],
+  ])("next to the page: the focus %s", async (_, isLeaving) => {
+    stubMediaQueries("(width >= 75rem)");
+    const { reply, release } = heldBack(overdraft);
+    const { leave } = await visit("/wallets", { [TRANSFER]: reply });
+    await fillIn("100001");
+    const docked = within(screen.getByRole("complementary", { name: "Transfer" }));
+    await userEvent.click(docked.getByRole("button", { name: "Transfer" }));
+    const link = screen.getByRole("link", { name: /Wallet B/ });
+    act(() => link.focus());
+    if (isLeaving) {
+      await leave();
+    }
+    release();
+
+    const answer = await screen.findByRole("heading", { name: "Transfer declined" });
+    expect(isLeaving ? answer : link).toHaveFocus();
   });
 
   it("does not hold the application back when the user has changed", async () => {

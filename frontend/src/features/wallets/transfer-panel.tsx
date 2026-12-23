@@ -22,7 +22,7 @@ interface TransferPanelProps {
 
 export function TransferPanel({ wallets, source, transfer, onClose }: TransferPanelProps) {
   const [isRepeated, setIsRepeated] = useState(false);
-  const { draft, change, errors, isUnclear, formProps, footerProps } = usePaymentForm({
+  const { draft, change, errors, isUnclear, isStaying, formProps, footerProps } = usePaymentForm({
     movement: "transfer",
     payment: transfer,
     initial: newTransfer(source, wallets),
@@ -48,7 +48,7 @@ export function TransferPanel({ wallets, source, transfer, onClose }: TransferPa
           />
         }
       >
-        <TransferOutcome result={transfer.data} />
+        <TransferOutcome result={transfer.data} isStaying={isStaying} />
       </SidePanel>
     );
   }
@@ -154,10 +154,10 @@ function transactionIdOf(result: TransferResult) {
   return result.status === "POSTED" ? result.transaction.id : result.transactionId;
 }
 
-function TransferOutcome({ result }: { result: TransferResult }) {
+function TransferOutcome({ result, isStaying }: { result: TransferResult; isStaying: boolean }) {
   if (result.status === "POSTED") {
     return (
-      <Outcome tone="success" title="Transfer completed">
+      <Outcome tone="success" title="Transfer completed" isStaying={isStaying}>
         {result.isReplay && <ReplayNote>The balances below are from that moment.</ReplayNote>}
         <div className="mt-8">
           <CompletedFlow transaction={result.transaction} />
@@ -166,7 +166,7 @@ function TransferOutcome({ result }: { result: TransferResult }) {
     );
   }
   return (
-    <Outcome tone="warning" title="Transfer declined">
+    <Outcome tone="warning" title="Transfer declined" isStaying={isStaying}>
       <p className="mt-4 text-subtitle text-muted-foreground">{result.detail}</p>
       <p className="mt-6 flex items-center gap-4.5 border-y border-divider py-4.5 text-label">
         <ShieldCheck aria-hidden className="size-7 shrink-0" strokeWidth={1.75} />
