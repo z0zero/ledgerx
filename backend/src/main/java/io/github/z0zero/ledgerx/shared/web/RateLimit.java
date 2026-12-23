@@ -1,6 +1,5 @@
 package io.github.z0zero.ledgerx.shared.web;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -15,23 +14,19 @@ public final class RateLimit {
 
     private final int limit;
     private final Duration period;
-    private final Clock clock;
     private final Deque<Instant> events = new ArrayDeque<>();
 
-    public RateLimit(int limit, Duration period, Clock clock) {
+    public RateLimit(int limit, Duration period) {
         this.limit = limit;
         this.period = period;
-        this.clock = clock;
     }
 
     /**
      * Counts an event that happens now.
      *
      * @param refusal explains to the client why the limit was reached
-     * @return identifies the event for {@link #release}
      */
-    public synchronized Instant acquire(String refusal) {
-        Instant now = clock.instant();
+    public synchronized void acquire(Instant now, String refusal) {
         while (!events.isEmpty() && !events.getFirst().plus(period).isAfter(now)) {
             events.removeFirst();
         }
@@ -41,12 +36,16 @@ public final class RateLimit {
                             wholeSeconds(Duration.between(now, events.getFirst().plus(period))));
         }
         events.addLast(now);
-        return now;
     }
 
     /** Takes back an event that turned out not to count. */
     public synchronized void release(Instant event) {
         events.removeLastOccurrence(event);
+    }
+
+    /** Whether nothing would be lost by forgetting this object. */
+    public synchronized boolean isUnused() {
+        return events.isEmpty();
     }
 
     /** Rounded up, because a client that comes back a moment too early is refused again. */

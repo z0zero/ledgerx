@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.github.benmanes.caffeine.cache.Cache;
 import io.github.z0zero.ledgerx.shared.web.ApiException;
 import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import io.github.z0zero.ledgerx.testsupport.Concurrently;
@@ -13,10 +14,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class LoginThrottleTest {
 
@@ -70,6 +73,22 @@ class LoginThrottleTest {
 
         assertThat(catchThrowableOfType(ApiException.class, () -> succeed(EMAIL)))
                 .isNotNull();
+    }
+
+    /** Otherwise a flood of attempts that never reach a password check would push out the addresses with failures. */
+    @Test
+    void remembersOnlyAddressesWithFailures() {
+        failAttempts(1);
+        succeed("budi@example.com");
+        catchThrowableOfType(
+                IllegalStateException.class,
+                () -> throttle.attempt("citra@example.com", () -> {
+                    throw new IllegalStateException("The check could not run");
+                }));
+
+        assertThat(ReflectionTestUtils.getField(throttle, "failuresByEmail"))
+                .extracting(cache -> ((Cache<?, ?>) cache).asMap().keySet())
+                .isEqualTo(Set.of(EMAIL));
     }
 
     @Test

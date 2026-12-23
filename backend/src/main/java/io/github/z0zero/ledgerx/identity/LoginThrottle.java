@@ -20,7 +20,7 @@ class LoginThrottle {
     static final int FAILURES_ALLOWED = 10;
     static final Duration PERIOD = Duration.ofMinutes(15);
 
-    /** At most about 35 MB. With fewer addresses, a flood of others would soon make it forget the one under attack. */
+    /** At most about 35 MB, and more than the server can check in one period, so an address with failures is not pushed out. */
     private static final int ADDRESSES_REMEMBERED = 100_000;
 
     private final Cache<String, RateLimit> failuresByEmail = Caffeine.newBuilder()
@@ -40,8 +40,12 @@ class LoginThrottle {
      * @param check finds the user, or nothing if the credentials are wrong
      */
     Optional<User> attempt(String email, Supplier<Optional<User>> check) {
-        RateLimit failures = failuresByEmail.get(email, address -> new RateLimit(FAILURES_ALLOWED, PERIOD, clock));
-        Instant attempt = failures.acquire("Too many attempts to sign in with this email address. Try again later.");
+        Instant attempt = clock.instant();
+        failuresByEmail.asMap().compute(email, (address, known) -> {
+            RateLimit failures = known == null ? new RateLimit(FAILURES_ALLOWED, PERIOD) : known;
+            failures.acquire(attempt, "Too many attempts to sign in with this email address. Try again later.");
+            return failures;
+        });
         boolean failed = false;
         try {
             Optional<User> user = check.get();
@@ -49,8 +53,16 @@ class LoginThrottle {
             return user;
         } finally {
             if (!failed) {
-                failures.release(attempt);
+                takeBack(email, attempt);
             }
         }
+    }
+
+    /** Remembers only addresses with failures. All others would take the place of those. */
+    private void takeBack(String email, Instant attempt) {
+        failuresByEmail.asMap().computeIfPresent(email, (address, failures) -> {
+            failures.release(attempt);
+            return failures.isUnused() ? null : failures;
+        });
     }
 }

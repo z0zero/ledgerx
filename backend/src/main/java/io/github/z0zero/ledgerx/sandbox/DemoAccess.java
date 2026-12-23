@@ -25,6 +25,7 @@ class DemoAccess {
     private final Sessions sessions;
     private final TransactionTemplate transaction;
     private final RateLimit limit;
+    private final Clock clock;
 
     DemoAccess(
             Users users,
@@ -37,11 +38,12 @@ class DemoAccess {
         this.fixture = fixture;
         this.sessions = sessions;
         this.transaction = transaction;
-        this.limit = new RateLimit(sandbox.demoSessionsPerMinute(), Duration.ofMinutes(1), clock);
+        this.limit = new RateLimit(sandbox.demoSessionsPerMinute(), Duration.ofMinutes(1));
+        this.clock = clock;
     }
 
     StartedSession start(@Nullable String previousToken, String requestId) {
-        limit.acquire("Many demo sessions are starting right now. Try again in a moment.");
+        limit.acquire(clock.instant(), "Many demo sessions are starting right now. Try again in a moment.");
         return transaction.execute(status -> {
             NewUser user = users.createDemoUser(DISPLAY_NAME);
             fixture.prepare(user.userId(), user.workspaceId(), requestId);
