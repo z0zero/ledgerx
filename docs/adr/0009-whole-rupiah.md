@@ -14,7 +14,8 @@ not in circulation and Indonesian payment systems settle whole rupiah.
 - In JSON, amounts are integers. `10000.5`, `1e4` and `"10000"` are rejected with 400 instead of being rounded or
   converted.
 - No balance can exceed 9,007,199,254,740,991, the largest integer that JavaScript represents exactly.
-- An architecture test forbids floating point and decimal types in the modules that handle money.
+- An architecture test forbids floating point and decimal types in every field, parameter and return value of the
+  modules that handle money.
 
 ## Consequences
 

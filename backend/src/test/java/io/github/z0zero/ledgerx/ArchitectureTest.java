@@ -4,9 +4,12 @@ import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPac
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackages;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noCodeUnits;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -21,6 +24,13 @@ import org.springframework.web.bind.annotation.RestController;
 /** The module boundaries of the monolith. A violation fails the build, so the structure cannot erode silently. */
 @AnalyzeClasses(packagesOf = LedgerXApplication.class, importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
+
+    private static final String[] MODULES_WITH_MONEY = {"..shared.money..", "..ledger..", "..wallet..", "..payment.."};
+
+    private static final DescribedPredicate<JavaClass> FRACTIONAL_NUMBER = DescribedPredicate.describe(
+            "a floating point or decimal number",
+            type -> Stream.of(double.class, Double.class, float.class, Float.class, BigDecimal.class)
+                    .anyMatch(type::isEquivalentTo));
 
     @ArchTest
     static final ArchRule sharedKnowsNoOtherModule = moduleDependsOnlyOn("shared");
@@ -53,20 +63,22 @@ class ArchitectureTest {
             slices().matching("io.github.z0zero.ledgerx.(*)..").should().beFreeOfCycles();
 
     @ArchTest
-    static final ArchRule moneyIsNeverAFloatingPointOrDecimalNumber = noFields()
+    static final ArchRule moneyIsNotStoredInFractionalNumbers = noFields()
             .that()
             .areDeclaredInClassesThat()
-            .resideInAnyPackage("..shared.money..", "..ledger..", "..wallet..", "..payment..")
+            .resideInAnyPackage(MODULES_WITH_MONEY)
             .should()
-            .haveRawType(double.class)
+            .haveRawType(FRACTIONAL_NUMBER);
+
+    @ArchTest
+    static final ArchRule moneyIsNotPassedOnInFractionalNumbers = noCodeUnits()
+            .that()
+            .areDeclaredInClassesThat()
+            .resideInAnyPackage(MODULES_WITH_MONEY)
+            .should()
+            .haveRawReturnType(FRACTIONAL_NUMBER)
             .orShould()
-            .haveRawType(Double.class)
-            .orShould()
-            .haveRawType(float.class)
-            .orShould()
-            .haveRawType(Float.class)
-            .orShould()
-            .haveRawType(BigDecimal.class);
+            .haveRawParameterTypes(DescribedPredicate.anyElementThat(FRACTIONAL_NUMBER));
 
     @ArchTest
     static final ArchRule controllersDoNotUseRepositories = noClasses()
