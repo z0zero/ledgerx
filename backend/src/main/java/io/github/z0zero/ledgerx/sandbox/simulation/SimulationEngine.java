@@ -15,6 +15,8 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -44,6 +46,7 @@ class SimulationEngine {
     private final Environment environment;
     private final JsonMapper json;
     private final Clock clock;
+    private volatile boolean isShuttingDown;
 
     SimulationEngine(
             SandboxPermits permits,
@@ -66,6 +69,12 @@ class SimulationEngine {
         this.environment = environment;
         this.json = json;
         this.clock = clock;
+    }
+
+    /** Comes before the server stops to accept connections. */
+    @EventListener(ContextClosedEvent.class)
+    void shutDown() {
+        isShuttingDown = true;
     }
 
     /**
@@ -92,6 +101,9 @@ class SimulationEngine {
 
     private SimulationRun carryOut(StartedRun run, UUID userId) {
         RequestLog requests = send(run, userId);
+        if (isShuttingDown && requests.hasUnanswered()) {
+            throw new IllegalStateException("The server was shut down before it answered all requests");
+        }
         // First the drift, then the observation: if the falsified balance survived, the final balances would show it.
         Drift drift = injectDrift(run);
         LedgerObservation ledger = observer.observe(run, requests.requestIds());

@@ -12,6 +12,10 @@ import java.util.Objects;
  */
 record RequestLog(Instant releasedAt, List<Exchange> exchanges) {
 
+    boolean hasUnanswered() {
+        return exchanges.stream().anyMatch(exchange -> exchange.answer() == null);
+    }
+
     /** Requests without an answer are missing, because only the answer carries the id. */
     List<String> requestIds() {
         return exchanges.stream()
