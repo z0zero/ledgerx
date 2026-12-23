@@ -207,7 +207,8 @@
     ::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      /* Not a short duration: that would delay every change of any property by a frame, also where nothing is animated. */
+      transition: none !important;
       scroll-behavior: auto !important;
     }
   }
