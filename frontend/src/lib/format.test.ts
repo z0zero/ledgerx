@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatClock,
   formatCount,
   formatDuration,
   formatRupiah,
@@ -86,5 +87,10 @@ describe("times", () => {
     expect(formatTime(new Date(2026, 11, 24, 9, 2).toISOString(), now)).toBe("09:02");
     expect(formatTime(new Date(2026, 11, 23, 9, 2).toISOString(), now)).toBe("23 Dec, 09:02");
     expect(formatTime(new Date(2025, 11, 23, 0, 5).toISOString(), now)).toBe("23 Dec 2025, 00:05");
+  });
+
+  it("shows the seconds of what changes within a minute", () => {
+    expect(formatClock(new Date(2026, 11, 24, 9, 2, 41).toISOString())).toBe("09:02:41");
+    expect(formatClock(new Date(2026, 11, 24, 0, 0, 5).toISOString())).toBe("00:00:05");
   });
 });

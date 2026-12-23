@@ -86,6 +86,11 @@ export function formatTime(instant: string, now = new Date()) {
   return `${format.format(date)}, ${clock.format(date)}`;
 }
 
+/** `09:02:41`, for what changes within a minute. Local time. */
+export function formatClock(instant: string) {
+  return clockWithSeconds.format(new Date(instant));
+}
+
 /** `23 Dec 2026, 09:02:41`, for details and tooltips. Local time. */
 export function formatTimestamp(instant: string) {
   const date = new Date(instant);
