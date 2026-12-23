@@ -10,13 +10,13 @@ Money software is only as trustworthy as the evidence that it works. The tests o
 
 ## Layers
 
-| Layer       | Tools                            | Location                       | What it covers                                                                                                              |
-| ----------- | -------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Unit        | JUnit, Mockito                   | `backend/src/test`, `*Test`    | Money arithmetic, fingerprints, expected outcomes, checks, metrics windows, module boundaries (ArchUnit)                    |
-| Integration | JUnit, Testcontainers, real HTTP | `backend/src/test`, `*IT`      | Migrations, constraints, triggers, privileges, concurrency, idempotency, rollback, authorization, simulations, API document |
-| Component   | Vitest, Testing Library          | `frontend/src`, `*.test.ts(x)` | Formatting, session handling, result presentation, forms, accessibility of interactive components                           |
-| End to end  | Playwright, axe                  | `frontend/e2e`                 | User journeys on desktop and mobile against the running application, layout, accessibility                                  |
-| Load        | k6                               | `load`                         | Many users paying at the same time, and the state of their books afterwards                                                 |
+| Layer       | Tools                            | Location                       | What it covers                                                                                                                   |
+| ----------- | -------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | JUnit, Mockito                   | `backend/src/test`, `*Test`    | Money arithmetic, fingerprints, expected outcomes, checks, metrics windows, module boundaries (ArchUnit)                         |
+| Integration | JUnit, Testcontainers, real HTTP | `backend/src/test`, `*IT`      | Migrations, constraints, triggers, privileges, concurrency, idempotency, rollback, authorization, simulations, API document      |
+| Component   | Vitest, Testing Library          | `frontend/src`, `*.test.ts(x)` | Formatting, session handling, result presentation, forms, accessibility of interactive components                                |
+| End to end  | Playwright, axe                  | `frontend/e2e`                 | User journeys on desktop and mobile against the running application, layout, accessibility, headers and limits of the web server |
+| Load        | k6                               | `load`                         | Many users paying at the same time, and the state of their books afterwards                                                      |
 
 ## Running the tests
 
@@ -70,11 +70,11 @@ Measured on 23 December 2026 in a Linux container with 4 CPUs and 16 GB of memor
 
 | Suite                                            | Result                                     |
 | ------------------------------------------------ | ------------------------------------------ |
-| Backend, unit tests                              | 335 passed                                 |
-| Backend, integration tests against PostgreSQL 18 | 349 passed                                 |
-| Frontend, unit and component tests               | 585 passed                                 |
-| End to end, desktop and mobile, with axe         | 85 passed, 2 skipped                       |
-| Line and branch coverage of the backend (JaCoCo) | 98.6 % and 93.8 %, report in `target/site` |
+| Backend, unit tests                              | 347 passed                                 |
+| Backend, integration tests against PostgreSQL 18 | 356 passed                                 |
+| Frontend, unit and component tests               | 620 passed                                 |
+| End to end, desktop and mobile, with axe         | 96 passed, 3 skipped                       |
+| Line and branch coverage of the backend (JaCoCo) | 98.7 % and 94.1 %, report in `target/site` |
 
 The three skipped tests run on desktop only: phones have no keyboard to navigate with, and two of the tests go through
 all common widths by themselves.
@@ -94,9 +94,9 @@ and every tenth one is sent twice. The test fails if
 
 | Transfers per second          | Duration | Median | 95 % below | 99 % below | Correct answers |
 | ----------------------------- | -------- | ------ | ---------- | ---------- | --------------- |
-| 100, the default              | 60 s     | 5 ms   | 8 ms       | 11 ms      | all of 6,602    |
-| 400                           | 20 s     | 4 ms   | 7 ms       | 11 ms      | all of 8,800    |
-| 1,500 requested, 900 answered | 15 s     | 102 ms | 228 ms     | 311 ms     | all of 13,936   |
+| 100, the default              | 60 s     | 6 ms   | 9 ms       | 13 ms      | all of 6,602    |
+| 400                           | 20 s     | 4 ms   | 9 ms       | 64 ms      | all of 8,802    |
+| 1,500 requested, 900 answered | 15 s     | 103 ms | 230 ms     | 299 ms     | all of 13,753   |
 
 The last run asks for more than the machine can do, which k6 shares with LedgerX. It gets slower, but not wrong. The
 environment variables `RATE` and `DURATION` choose other values. k6 talks to the backend directly, because nginx limits
