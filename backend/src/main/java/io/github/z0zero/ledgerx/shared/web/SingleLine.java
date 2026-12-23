@@ -11,11 +11,11 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** Text in any language, without control characters or broken surrogate pairs, which PostgreSQL cannot store. */
+/** Text in any language, without control characters, line separators and broken surrogate pairs, which PostgreSQL cannot store. */
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT, ElementType.ANNOTATION_TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = SingleLine.WholeCharacters.class)
-@Pattern(regexp = "^[^\\x00-\\x1F\\x7F]*$")
+@Pattern(regexp = "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$")
 @ReportAsSingleViolation
 public @interface SingleLine {
 

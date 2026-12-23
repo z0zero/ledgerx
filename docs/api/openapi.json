@@ -418,7 +418,7 @@
               "type": "string",
               "maxLength": 140,
               "minLength": 0,
-              "pattern": "^[^\\x00-\\x1F\\x7F]*$"
+              "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
             }
           },
           {
@@ -1593,7 +1593,7 @@
             "example": "Savings",
             "maxLength": 40,
             "minLength": 1,
-            "pattern": "^[^\\x00-\\x1F\\x7F]*$"
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
           }
         },
         "required": [
@@ -1940,7 +1940,7 @@
             "format": "email",
             "maxLength": 254,
             "minLength": 0,
-            "pattern": "^[^\\x00-\\x1F\\x7F]*$"
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
           },
           "password": {
             "type": "string",
@@ -2378,14 +2378,14 @@
             "type": "string",
             "maxLength": 60,
             "minLength": 1,
-            "pattern": "^[^\\x00-\\x1F\\x7F]*$"
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
           },
           "email": {
             "type": "string",
             "format": "email",
             "maxLength": 254,
             "minLength": 0,
-            "pattern": "^[^\\x00-\\x1F\\x7F]*$"
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
           },
           "password": {
             "type": "string",
@@ -3379,7 +3379,7 @@
             "example": "Lunch",
             "maxLength": 140,
             "minLength": 0,
-            "pattern": "^[^\\x00-\\x1F\\x7F]*$"
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
           }
         },
         "required": [

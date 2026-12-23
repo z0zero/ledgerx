@@ -128,7 +128,7 @@ class PaymentsIT extends IntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"\\u0000", "two\\nlines", "\\ud800"})
+    @ValueSource(strings = {"\\u0000", "two\\nlines", "two\\u0085lines", "two\\u2028lines", "\\ud800"})
     void rejectsNotesThatPostgreSqlCannotStoreOrThatBreakTheLayout(String note) {
         String body = """
                 {"sourceWalletId": "%s", "destinationWalletId": "%s", "amount": 1, "note": "%s"}
