@@ -2,47 +2,56 @@ package io.github.z0zero.ledgerx.ledger;
 
 import io.github.z0zero.ledgerx.activity.ActivityItem;
 import io.github.z0zero.ledgerx.activity.ActivitySource;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /** Contributes money movements made by hand. Simulations report their transactions as one item. */
 @Component
 class TransactionActivity implements ActivitySource {
 
-    private static final TransactionFilter MADE_BY_HAND =
-            new TransactionFilter(null, null, null, TransactionFilter.Source.WALLETS, null, null);
+    private final JdbcClient jdbc;
 
-    private final LedgerQueries ledger;
-
-    TransactionActivity(LedgerQueries ledger) {
-        this.ledger = ledger;
+    TransactionActivity(JdbcClient jdbc) {
+        this.jdbc = jdbc;
     }
 
     @Override
     public List<ActivityItem> recent(UUID workspaceId, int limit) {
-        return ledger.search(workspaceId, MADE_BY_HAND, PageRequest.of(0, limit))
-                .map(TransactionActivity::toItem)
-                .getContent();
+        return jdbc.sql("""
+                        select t.id, t.type, t.status, t.amount, t.created_at, debit.name as source, credit.name as destination
+                          from ledger_transaction t
+                          join ledger_account debit on debit.id = t.debit_account_id
+                          join ledger_account credit on credit.id = t.credit_account_id
+                         where t.workspace_id = :workspaceId and t.correlation_id is null
+                         order by t.created_at desc, t.id desc
+                         limit :limit
+                        """)
+                .param("workspaceId", workspaceId)
+                .param("limit", limit)
+                .query((row, index) -> toItem(row))
+                .list();
     }
 
-    private static ActivityItem toItem(Transaction transaction) {
-        boolean topUp = transaction.type() == TransactionType.TOP_UP;
-        String destination = transaction.creditAccount().name();
+    private static ActivityItem toItem(ResultSet row) throws SQLException {
+        UUID id = row.getObject("id", UUID.class);
+        boolean topUp = TransactionType.valueOf(row.getString("type")) == TransactionType.TOP_UP;
+        String destination = row.getString("destination");
         return new ActivityItem(
-                transaction.id().toString(),
+                id.toString(),
                 topUp ? ActivityItem.Kind.TOP_UP : ActivityItem.Kind.TRANSFER,
-                transaction.createdAt(),
+                row.getObject("created_at", OffsetDateTime.class).toInstant(),
                 topUp ? "Sandbox funding" : "Transfer",
-                topUp ? destination : transaction.debitAccount().name() + " to " + destination,
-                transaction.amount(),
+                topUp ? destination : row.getString("source") + " to " + destination,
+                row.getLong("amount"),
                 topUp ? ActivityItem.Flow.IN : ActivityItem.Flow.NEUTRAL,
-                transaction.status() == TransactionStatus.POSTED
-                        ? ActivityItem.Status.POSTED
-                        : ActivityItem.Status.DECLINED,
+                ActivityItem.Status.valueOf(row.getString("status")),
                 null,
-                transaction.id(),
+                id,
                 null);
     }
 }
