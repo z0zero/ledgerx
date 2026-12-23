@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { ArrowLink } from "@/components/arrow-link";
 import { ErrorState } from "@/components/states";
 import { scenarioSlug } from "@/features/simulation/configuration";
+import { declineNote } from "@/features/simulation/headline";
 import { playgroundPath } from "@/features/simulation/playground-address";
 import { RunButton } from "@/features/simulation/run-button";
 import { SimulationCard, type SimulationState } from "@/features/simulation/simulation-card";
@@ -71,6 +72,8 @@ export function FeaturedSimulation() {
             <ArrowLink to={playgroundPath()}>Explore all scenarios</ArrowLink>
           </>
         }
+        // On phones the title already takes two lines, and a third one would move the button.
+        resultNote={run && <span className="max-md:hidden">{declineNote(run)}</span>}
         resultLink={
           <ArrowLink to={playgroundPath({ scenario: scenarioSlug(featured.scenario), run: run?.id })}>
             Open in Playground

@@ -116,7 +116,10 @@ export function lanesOfRun(run: SimulationRun): FlowLane[] {
     return [{ id: "run", kind: "planned", direction: "forward", count: 0, label: () => label }];
   }
   if (!isGrouped(run)) {
-    return run.requests.flatMap((request) => finishedLane(request.outcome, [request], run));
+    // Requests that ran one after the other tell a story. Others have no order, so they are listed like groups.
+    const isRace = run.actual !== null && run.actual.peakConcurrency > 1;
+    const requests = isRace ? outcomeGroups(run).flatMap((group) => group.requests) : run.requests;
+    return requests.flatMap((request) => finishedLane(request.outcome, [request], run));
   }
   return outcomeGroups(run).flatMap(({ outcome, requests }) => {
     const isBackward = (request: SimulatedRequest) => directionOf(request.direction) === "backward";

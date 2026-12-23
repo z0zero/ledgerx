@@ -61,9 +61,11 @@ it("does not let a result look like the one of the run that is going on", async 
   open({ [START]: [json(result), reply] });
   await userEvent.click(await button("Run simulation"));
   expect(await heading("Double spending prevented")).toBeVisible();
+  expect(screen.getByText("1 transfer declined: insufficient funds.")).toBeVisible();
 
   await userEvent.click(await button("Run again"));
   expect(await heading("Simulation running")).toBeVisible();
+  expect(screen.queryByText(/declined/)).not.toBeInTheDocument();
   expect(screen.queryByText("Rp20.000")).not.toBeInTheDocument();
   expect(screen.queryByText("Ledger balanced")).not.toBeInTheDocument();
 

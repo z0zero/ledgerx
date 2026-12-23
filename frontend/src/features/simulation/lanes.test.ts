@@ -86,7 +86,7 @@ describe("lanesOfPreview", () => {
 });
 
 describe("lanesOfRun", () => {
-  it("draws the two competing transfers of the default run in the order of the plan", () => {
+  it("draws what went through above what did not, because two requests that overlap have no order", () => {
     const run = runOf({
       scenario: "CONCURRENT_TRANSFERS",
       requests: [
@@ -95,8 +95,8 @@ describe("lanesOfRun", () => {
       ],
     });
     expect(texts(lanesOfRun(run))).toEqual([
-      ["declined", "forward", "Declined"],
       ["completed", "forward", "Rp80.000"],
+      ["declined", "forward", "Declined"],
     ]);
   });
 

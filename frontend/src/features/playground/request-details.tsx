@@ -10,6 +10,7 @@ import { Section } from "@/features/playground/section";
 import { outcomeGroups, presentOutcome, requestName } from "@/features/simulation/outcomes";
 import type { SimulatedRequest, SimulationRun } from "@/lib/api/types";
 import { formatCount, formatDuration, formatRupiah } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 /** More rows push everything below them out of sight. */
 const SHORT_LIST = 8;
@@ -62,7 +63,7 @@ export function RequestDetails({ run, selected, onSelect }: RequestDetailsProps)
           )
         }
       />
-      <Table caption="Request details" className="mt-9 max-md:mt-3 @xl:table-fixed">
+      <Table caption="Request details" className="mt-3 @xl:mt-9 @xl:table-fixed">
         <TableHeader>
           <TableRow>
             <TableHead className="w-[26%] @4xl:w-[19.7%]">Request</TableHead>
@@ -79,6 +80,7 @@ export function RequestDetails({ run, selected, onSelect }: RequestDetailsProps)
               request={request}
               name={requestName(request, run)}
               isSelected={request.sequence === selected}
+              isInspecting={selected !== undefined}
               onSelect={onSelect}
             />
           ))}
@@ -97,12 +99,16 @@ interface RequestRowProps {
   request: SimulatedRequest;
   name: string;
   isSelected: boolean;
+  /** The inspector is open, for this request or for another one. */
+  isInspecting: boolean;
   onSelect: (sequence: number | undefined) => void;
 }
 
-function RequestRow({ request, name, isSelected, onSelect }: RequestRowProps) {
+function RequestRow({ request, name, isSelected, isInspecting, onSelect }: RequestRowProps) {
   const { sequence, amount, outcome, reason, durationMs } = request;
   const { tone, icon, label } = presentOutcome(outcome);
+  // Next to the docked inspector there is little room, and it says the same.
+  const besideInspector = isInspecting && "dock:@max-4xl:hidden";
   return (
     <TableRow
       selected={isSelected}
@@ -121,16 +127,26 @@ function RequestRow({ request, name, isSelected, onSelect }: RequestRowProps) {
       <TableCell className="tabular-nums @max-xl:text-right">
         {amount === null ? "–" : formatRupiah(amount)}
       </TableCell>
-      <TableCell className="@max-xl:text-label">
+      <TableCell className="py-2 @max-xl:flex @max-xl:flex-wrap @max-xl:items-center @max-xl:gap-x-3 @max-xl:py-0 @max-xl:text-label">
         <StatusLabel tone={tone} icon={icon}>
           {label}
         </StatusLabel>
+        {reason && (
+          <span
+            className={cn("block text-small text-muted-foreground @xl:pl-9.5 @4xl:hidden", besideInspector)}
+          >
+            {reason}
+          </span>
+        )}
       </TableCell>
       <TableCell className="hidden py-2 @4xl:table-cell">{reason ?? "–"}</TableCell>
       <TableCell className="tabular-nums @max-xl:text-label @max-xl:text-muted-foreground">
-        <span className="flex items-center justify-between gap-4 @max-xl:justify-end">
+        <span className="flex items-center justify-between gap-4 @max-xl:justify-end @max-xl:gap-2">
           {formatDuration(durationMs)}
-          <ChevronDown aria-hidden className="mr-4 size-6.5 shrink-0 @max-4xl:hidden" />
+          <ChevronDown
+            aria-hidden
+            className={cn("mr-4 size-6.5 shrink-0 @max-xl:mr-0 @max-xl:size-5.5", besideInspector)}
+          />
         </span>
       </TableCell>
     </TableRow>

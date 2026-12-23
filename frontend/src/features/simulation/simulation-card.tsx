@@ -37,6 +37,8 @@ interface SimulationCardProps {
   title: string;
   subtitle: ReactNode;
   footer: ReactNode;
+  /** Says more about a result whose headline has nothing to add. */
+  resultNote?: ReactNode;
   /** The way on from a result, next to the checks. */
   resultLink: ReactNode;
   action?: ReactNode;
@@ -50,6 +52,7 @@ export function SimulationCard({
   title,
   subtitle,
   footer,
+  resultNote,
   resultLink,
   action,
   isFeatured = false,
@@ -68,7 +71,7 @@ export function SimulationCard({
         <SurfaceHeader
           icon={headline && <StatusDisc tone={headline.tone} icon={headline.icon} size="lg" />}
           title={headline?.title ?? title}
-          subtitle={headline ? headline.note : subtitle}
+          subtitle={headline ? (headline.note ?? (simulation.phase === "recorded" && resultNote)) : subtitle}
           action={action && <div className="flex max-dock:w-full">{action}</div>}
         />
       </div>

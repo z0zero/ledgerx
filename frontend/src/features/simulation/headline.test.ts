@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headlineOf } from "@/features/simulation/headline";
+import { declineNote, headlineOf } from "@/features/simulation/headline";
 import { checkOf, countsOf, runOf, type RequestSpec } from "@/features/simulation/test-support";
 import type { OutcomeCounts, ScenarioId, SimulationRun } from "@/lib/api/types";
 
@@ -126,5 +126,18 @@ describe("headlineOf", () => {
       tone: "neutral",
       note: "This run was interrupted before it finished.",
     });
+  });
+});
+
+describe("declineNote", () => {
+  const declined: RequestSpec = { ...request, outcome: "DECLINED" };
+
+  it("tells how many transfers were declined, and why", () => {
+    const run = runOf({ scenario: "CONCURRENT_TRANSFERS", requests: [request, declined, declined] });
+    expect(declineNote(run)).toBe("2 transfers declined: insufficient funds.");
+  });
+
+  it("has nothing to say when every transfer went through", () => {
+    expect(declineNote(runOf({ scenario: "CONCURRENT_TRANSFERS", requests: [request] }))).toBeUndefined();
   });
 });

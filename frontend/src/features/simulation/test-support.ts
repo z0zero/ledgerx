@@ -131,7 +131,9 @@ export function runOf(spec: RunSpec): SimulationRun {
       ? {
           counts,
           errors: requests.filter((request) => request.outcome === "ERROR").length,
-          peakConcurrency: requests.length,
+          peakConcurrency: Math.max(
+            ...requests.map((request) => inFlightAt(request.startedOffsetMs, requests)),
+          ),
           finalBalances: { ...ledger },
         }
       : null,
@@ -142,6 +144,10 @@ export function runOf(spec: RunSpec): SimulationRun {
 }
 
 const walletNames = { source: "Wallet A", destination: "Wallet B" };
+
+function inFlightAt(ms: number, requests: SimulatedRequest[]) {
+  return requests.filter((r) => r.startedOffsetMs <= ms && ms < r.startedOffsetMs + r.durationMs).length;
+}
 
 function requestOf(spec: RequestSpec, sequence: number): SimulatedRequest {
   const isUnanswered = spec.outcome === "ERROR";
