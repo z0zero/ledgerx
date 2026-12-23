@@ -106,7 +106,8 @@ change, `detail` explains it to a person and may.
 ```
 
 **Lists** that can grow have pages: `page` starts at 0, `size` is 20 unless you ask for something else, and the answer
-contains `totalItems`.
+contains `totalItems`. The newest item comes first. If something new arrives while you are reading, items move back, and
+the next page repeats what you have already seen.
 
 **Request ids.** Every answer has an `X-Request-Id`. The same id is in the log and in the ledger transaction that the
 request created, and the ledger can be searched for it. The only exceptions are requests that are not valid HTTP, which

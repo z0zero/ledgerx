@@ -11,7 +11,7 @@ enum CheckCode {
     /** No request ended in a way that is not a defined answer. */
     UNEXPECTED_ERRORS,
 
-    /** Requests really overlapped. Otherwise a run would be sold as a race that never took place. */
+    /** The client sent a request before another one was answered. Otherwise a run could not claim to be a race. */
     CONCURRENCY,
 
     SOURCE_BALANCE,
