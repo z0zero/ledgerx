@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { NavigationType, useBlocker, useNavigation } from "react-router";
+import { toast } from "sonner";
 import { describeMoneyFailure, type Movement } from "@/features/wallets/money-failure";
 import { isOutcomeUnknown } from "@/lib/api/idempotency";
 import type { TransferResult } from "@/lib/api/mutations";
@@ -41,6 +42,10 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
   function submit(input: Input) {
     // The code of another page is still loading. That page would open without waiting for the answer.
     if (navigation.state !== "idle") {
+      toast.error("No funds moved", {
+        id: "not-sent",
+        description: "Another page is opening, so nothing was sent.",
+      });
       return;
     }
     payment.mutate(input, {

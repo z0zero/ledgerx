@@ -613,6 +613,7 @@ describe("a transfer", () => {
 
     await send();
 
+    expect(await screen.findByText("Another page is opening, so nothing was sent.")).toBeVisible();
     expect(server.callsOf(TRANSFER)).toHaveLength(0);
   });
 
