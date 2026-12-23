@@ -101,6 +101,17 @@ describe("MoneyField", () => {
     expect(onChange).toHaveBeenLastCalledWith(17_000);
   });
 
+  it("keeps showing its value when the form does not accept another one", async () => {
+    render(<MoneyField label="Amount" value={25_000} onChange={() => {}} />);
+    const field = screen.getByRole("textbox", { name: "Amount" });
+    await userEvent.type(field, "0");
+    expect(field).toHaveValue("25.000");
+    for (const attempt of ["first", "second"]) {
+      await userEvent.paste("99000");
+      expect(field, attempt).toHaveValue("25.000");
+    }
+  });
+
   it("follows a value that was changed from outside", async () => {
     const { field } = renderField(null);
     await userEvent.type(field, "5");

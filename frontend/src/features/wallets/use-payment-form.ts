@@ -105,7 +105,8 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input extends 
   return {
     draft,
     change: (changes: Partial<Draft>) => {
-      if (!payment.isPending) {
+      // Not every way to change a field asks whether it is locked.
+      if (!payment.isPending && !isUnclear) {
         change(changes);
       }
     },

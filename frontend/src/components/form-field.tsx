@@ -91,9 +91,11 @@ interface MoneyFieldProps extends FieldProps, InputProps<"value" | "onChange" | 
 
 /** Groups the digits while somebody types, and keeps the caret next to the digit it was at. */
 export function MoneyField({ label, hint, error, value, onChange, className, ...props }: MoneyFieldProps) {
-  const [draft, setDraft] = useState<string | null>(null);
+  // A new object every time, so the field is drawn again even if the form has not accepted the change.
+  const [draft, setDraft] = useState<{ digits: string } | null>(null);
   // The draft is only a way to write the value. When the value was changed from outside, the draft is out of date.
-  const digits = draft !== null && parseRupiah(draft) === value ? draft : (value?.toString() ?? "");
+  const isCurrent = draft !== null && parseRupiah(draft.digits) === value;
+  const digits = isCurrent ? draft.digits : (value?.toString() ?? "");
 
   function edit(input: HTMLInputElement, next: AmountDraft) {
     const tidied = tidy(next);
@@ -102,7 +104,7 @@ export function MoneyField({ label, hint, error, value, onChange, className, ...
     // React does not touch an input that already shows the right text, so the caret stays where it is put now.
     input.value = text;
     input.setSelectionRange(caret, caret);
-    setDraft(tidied.digits);
+    setDraft({ digits: tidied.digits });
     const amount = parseRupiah(tidied.digits);
     if (amount !== value) {
       onChange(amount);

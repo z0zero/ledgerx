@@ -439,8 +439,11 @@ describe("a transfer", () => {
       "It is safe to try again: the money cannot move twice.",
     );
 
-    await userEvent.type(amount(), "0");
     await userEvent.type(note(), "Rent");
+    await userEvent.type(amount(), "0");
+    // Browsers report this even for a field that cannot be changed.
+    await userEvent.paste("99000");
+    expect(amount()).toHaveValue("25.000");
     expect(screen.getByRole("combobox", { name: "From" })).toBeDisabled();
     expect(screen.getByRole("combobox", { name: "To" })).toBeDisabled();
     await press("Try again");
@@ -458,6 +461,8 @@ describe("a transfer", () => {
     await fillIn("25000");
     await send();
     await userEvent.type(amount(), "0");
+    await userEvent.paste("99000");
+    expect(amount()).toHaveValue("25.000");
     release();
 
     await screen.findByRole("alert");
