@@ -38,7 +38,7 @@ class IdempotencyIT extends IntegrationTest {
         assertThat(second.getBody()).isEqualTo(first.getBody());
         assertThat(isReplay(first)).isFalse();
         assertThat(isReplay(second)).isTrue();
-        assertThat(user.balanceOf(source)).isEqualTo(75_000);
+        assertBalance(source, 75_000);
     }
 
     @Test
@@ -47,7 +47,7 @@ class IdempotencyIT extends IntegrationTest {
         ResponseEntity<JsonNode> second = user.topUp(destination, 5_000, KEY);
 
         assertThat(second.getBody()).isEqualTo(first.getBody());
-        assertThat(user.balanceOf(destination)).isEqualTo(5_000);
+        assertBalance(destination, 5_000);
     }
 
     /** Otherwise a retry could suddenly succeed after the client was already told that the payment failed. */
@@ -60,7 +60,7 @@ class IdempotencyIT extends IntegrationTest {
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
         assertThat(second.getBody()).isEqualTo(first.getBody());
         assertThat(isReplay(second)).isTrue();
-        assertThat(user.balanceOf(source)).isEqualTo(1_000_000);
+        assertBalance(source, 1_000_000);
     }
 
     @Test
@@ -70,8 +70,8 @@ class IdempotencyIT extends IntegrationTest {
         assertKeyReused(user.transfer(source, destination, 26_000, KEY));
         assertKeyReused(user.transfer(destination, source, 25_000, KEY));
         assertKeyReused(user.topUp(source, 25_000, KEY));
-        assertThat(user.balanceOf(source)).isEqualTo(75_000);
-        assertThat(user.balanceOf(destination)).isEqualTo(25_000);
+        assertBalance(source, 75_000);
+        assertBalance(destination, 25_000);
     }
 
     @Test
@@ -85,7 +85,7 @@ class IdempotencyIT extends IntegrationTest {
 
         assertThat(othersTransfer.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(isReplay(othersTransfer)).isFalse();
-        assertThat(other.balanceOf(othersSource)).isEqualTo(60_000);
+        assertBalance(othersSource, 60_000);
     }
 
     @Test
@@ -98,7 +98,7 @@ class IdempotencyIT extends IntegrationTest {
         assertThat(responses)
                 .extracting(ResponseEntity::getBody)
                 .containsOnly(responses.getFirst().getBody());
-        assertThat(user.balanceOf(source)).isEqualTo(90_000);
+        assertBalance(source, 90_000);
         assertThat(transfersRecorded()).isEqualTo(1);
     }
 
@@ -124,9 +124,8 @@ class IdempotencyIT extends IntegrationTest {
         assertThat(responses)
                 .filteredOn(response -> !accepted.contains(response))
                 .allSatisfy(IdempotencyIT::assertKeyReused);
-        assertThat(user.balanceOf(source))
-                .isEqualTo(
-                        100_000 - accepted.getFirst().getBody().path("amount").asLong());
+        assertBalance(
+                source, 100_000 - accepted.getFirst().getBody().path("amount").asLong());
     }
 
     private long transfersRecorded() {

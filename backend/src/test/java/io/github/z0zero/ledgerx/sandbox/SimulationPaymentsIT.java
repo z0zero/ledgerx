@@ -75,15 +75,15 @@ class SimulationPaymentsIT extends IntegrationTest {
         assertThat(codeOf(crashed)).isEqualTo(ErrorCode.INJECTED_FAULT.name());
         assertThat(crashed.getBody().path("entriesWritten").asInt()).isEqualTo(entriesWritten);
         assertThat(transfersRecorded()).isZero();
-        assertThat(simulation.balanceOf(source)).isEqualTo(100_000);
-        assertThat(simulation.balanceOf(destination)).isZero();
+        assertBalance(source, 100_000);
+        assertBalance(destination, 0);
 
         ResponseEntity<JsonNode> retried = simulation.transfer(source, destination, 40_000, "transfer-1");
 
         assertThat(retried.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(retried.getHeaders().getFirst("Idempotency-Replayed")).isNull();
-        assertThat(simulation.balanceOf(source)).isEqualTo(60_000);
-        assertThat(simulation.balanceOf(destination)).isEqualTo(40_000);
+        assertBalance(source, 60_000);
+        assertBalance(destination, 40_000);
     }
 
     @Test
@@ -119,8 +119,8 @@ class SimulationPaymentsIT extends IntegrationTest {
                 .isEqualTo(ErrorCode.SIMULATION_WALLET.name());
         assertThat(codeOf(session.transfer(ownWallet, destination, 1, "into-the-run")))
                 .isEqualTo(ErrorCode.SIMULATION_WALLET.name());
-        assertThat(session.balanceOf(source)).isEqualTo(100_000);
-        assertThat(session.balanceOf(ownWallet)).isEqualTo(50_000);
+        assertBalance(source, 100_000);
+        assertBalance(ownWallet, 50_000);
     }
 
     @Test
@@ -133,7 +133,7 @@ class SimulationPaymentsIT extends IntegrationTest {
                 .isEqualTo(ErrorCode.SIMULATION_WALLET.name());
         assertThat(codeOf(simulation.transfer(ownWallet, destination, 1, "into-the-run")))
                 .isEqualTo(ErrorCode.SIMULATION_WALLET.name());
-        assertThat(session.balanceOf(ownWallet)).isEqualTo(50_000);
+        assertBalance(ownWallet, 50_000);
     }
 
     private ResponseEntity<JsonNode> transferWithFault(ApiUser user, String stage) {

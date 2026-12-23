@@ -1,5 +1,6 @@
 package io.github.z0zero.ledgerx.testsupport;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import io.github.z0zero.ledgerx.identity.AccessTokens;
@@ -80,6 +81,22 @@ public abstract class IntegrationTest {
                 .update();
         String token = accessTokens.issue(id, Duration.ofMinutes(5), scopes);
         return new ApiUser(id, workspaces.open(id), token, port);
+    }
+
+    /** Checks the stored balance of a wallet as well as the sum of its ledger entries. */
+    protected void assertBalance(UUID wallet, long expected) {
+        assertThat(jdbc.sql("""
+                                select a.balance,
+                                       (select coalesce(sum(case e.direction when 'CREDIT' then e.amount else -e.amount end), 0)
+                                          from ledger_entry e
+                                         where e.account_id = a.id) as sum_of_entries
+                                  from ledger_account a
+                                 where a.id = :id
+                                """)
+                        .param("id", wallet)
+                        .query((row, index) -> List.of(row.getLong("balance"), row.getLong("sum_of_entries")))
+                        .single())
+                .containsExactly(expected, expected);
     }
 
     /** Waits until another database session is stopped by a lock of the current transaction. Returns the id of that session. */

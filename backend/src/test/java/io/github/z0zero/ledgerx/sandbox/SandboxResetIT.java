@@ -106,7 +106,7 @@ class SandboxResetIT extends IntegrationTest {
 
             assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
             assertThat(codeOf(refused)).isEqualTo(ErrorCode.SIMULATION_IN_PROGRESS.name());
-            assertThat(user.balanceOf(source)).isEqualTo(70_000);
+            assertBalance(source, 70_000);
             assertThat(reset(newUser()).getStatusCode())
                     .as("other users are not affected")
                     .isEqualTo(HttpStatus.OK);
@@ -156,7 +156,7 @@ class SandboxResetIT extends IntegrationTest {
         assertThat(codeOf(reset(as(user, Scopes.WALLET)))).isEqualTo(ErrorCode.ACCESS_DENIED.name());
         assertThat(codeOf(reset(as(user, Scopes.WALLET, Scopes.SIMULATION)))).isEqualTo(ErrorCode.ACCESS_DENIED.name());
         assertThat(codeOf(reset(anonymous()))).isEqualTo(ErrorCode.UNAUTHENTICATED.name());
-        assertThat(user.balanceOf(source)).isEqualTo(70_000);
+        assertBalance(source, 70_000);
     }
 
     private static ResponseEntity<JsonNode> reset(ApiUser user) {

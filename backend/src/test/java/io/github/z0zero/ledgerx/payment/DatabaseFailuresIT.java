@@ -63,7 +63,7 @@ class DatabaseFailuresIT extends IntegrationTest {
                 .isEqualTo(HttpStatus.CREATED);
         assertThat(user.transfer(source, destination, 1_000, "claimed-key").getStatusCode())
                 .isEqualTo(HttpStatus.CREATED);
-        assertThat(user.balanceOf(destination)).isEqualTo(2_000);
+        assertBalance(destination, 2_000);
     }
 
     /** What requests in progress experience when PostgreSQL restarts. */
@@ -88,10 +88,10 @@ class DatabaseFailuresIT extends IntegrationTest {
         });
 
         assertRetryable(interrupted, "connection to the database was lost");
-        assertThat(user.balanceOf(destination)).isZero();
+        assertBalance(destination, 0);
         assertThat(user.transfer(source, destination, 1_000, "interrupted").getStatusCode())
                 .isEqualTo(HttpStatus.CREATED);
-        assertThat(user.balanceOf(destination)).isEqualTo(1_000);
+        assertBalance(destination, 1_000);
     }
 
     /** Nobody closes the connections of a machine that has disappeared. Waiting for it would occupy the whole pool. */

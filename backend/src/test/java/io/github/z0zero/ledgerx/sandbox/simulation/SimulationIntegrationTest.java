@@ -56,22 +56,6 @@ abstract class SimulationIntegrationTest extends IntegrationTest {
         return idOf(run.path("wallets").path(1));
     }
 
-    /** Checks the stored balance of a wallet as well as the sum of its ledger entries. */
-    void assertBalance(UUID wallet, long expected) {
-        assertThat(jdbc.sql("""
-                                select a.balance,
-                                       (select coalesce(sum(case e.direction when 'CREDIT' then e.amount else -e.amount end), 0)
-                                          from ledger_entry e
-                                         where e.account_id = a.id) as sum_of_entries
-                                  from ledger_account a
-                                 where a.id = :id
-                                """)
-                        .param("id", wallet)
-                        .query((row, index) -> List.of(row.getLong("balance"), row.getLong("sum_of_entries")))
-                        .single())
-                .containsExactly(expected, expected);
-    }
-
     /** One line for every element with its named fields, so that a whole list can be compared at a glance. */
     static List<String> rows(JsonNode list, String... fields) {
         return list.valueStream()

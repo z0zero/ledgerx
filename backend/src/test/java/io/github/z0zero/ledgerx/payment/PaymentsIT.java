@@ -48,8 +48,8 @@ class PaymentsIT extends IntegrationTest {
                         entry -> entry.path("balanceBefore").asLong(),
                         entry -> entry.path("balanceAfter").asLong())
                 .containsExactly(tuple("DEBIT", 100_000L, 20_000L), tuple("CREDIT", 0L, 80_000L));
-        assertThat(user.balanceOf(source)).isEqualTo(20_000);
-        assertThat(user.balanceOf(destination)).isEqualTo(80_000);
+        assertBalance(source, 20_000);
+        assertBalance(destination, 80_000);
     }
 
     @Test
@@ -63,8 +63,8 @@ class PaymentsIT extends IntegrationTest {
                 .isEqualTo("Only Rp100.000 was available for this Rp100.001 transfer.");
         assertThat(problem.path("requested").asLong()).isEqualTo(100_001);
         assertThat(problem.path("available").asLong()).isEqualTo(100_000);
-        assertThat(user.balanceOf(source)).isEqualTo(100_000);
-        assertThat(user.balanceOf(destination)).isZero();
+        assertBalance(source, 100_000);
+        assertBalance(destination, 0);
 
         JsonNode recorded = user.get("/api/v1/ledger/transactions/"
                         + problem.path("transactionId").asString())
@@ -111,7 +111,7 @@ class PaymentsIT extends IntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(codeOf(response)).isIn(ErrorCode.MALFORMED_REQUEST.name(), ErrorCode.VALIDATION_FAILED.name());
-        assertThat(user.balanceOf(source)).isEqualTo(100_000);
+        assertBalance(source, 100_000);
         assertThat(claimsOf(user)).isEqualTo(1);
     }
 
@@ -179,8 +179,8 @@ class PaymentsIT extends IntegrationTest {
         assertThat(codeOf(stranger.transfer(UUID.randomUUID(), strangersWallet, 1, "unknown-wallet")))
                 .isEqualTo(ErrorCode.WALLET_NOT_FOUND.name());
 
-        assertThat(user.balanceOf(source)).isEqualTo(100_000);
-        assertThat(stranger.balanceOf(strangersWallet)).isEqualTo(50_000);
+        assertBalance(source, 100_000);
+        assertBalance(strangersWallet, 50_000);
         assertThat(claimsOf(stranger)).as("refused requests claim no key").isEqualTo(1);
     }
 
@@ -193,7 +193,7 @@ class PaymentsIT extends IntegrationTest {
                 });
 
         assertThat(codeOf(response)).isEqualTo(ErrorCode.ACCESS_DENIED.name());
-        assertThat(user.balanceOf(source)).isEqualTo(100_000);
+        assertBalance(source, 100_000);
     }
 
     private long claimsOf(ApiUser owner) {

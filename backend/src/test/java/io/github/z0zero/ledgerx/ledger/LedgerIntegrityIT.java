@@ -52,8 +52,8 @@ class LedgerIntegrityIT extends IntegrationTest {
         void acceptsACompleteTransaction() {
             inTransaction.executeWithoutResult(status -> insertCompleteTransfer());
 
-            assertThat(user.balanceOf(source)).isEqualTo(90);
-            assertThat(user.balanceOf(destination)).isEqualTo(10);
+            assertBalance(source, 90);
+            assertBalance(destination, 10);
         }
 
         @Test
@@ -226,9 +226,9 @@ class LedgerIntegrityIT extends IntegrationTest {
                 ledger.setBalance(thirdWallet, 80);
             });
 
-            assertThat(user.balanceOf(source)).isEqualTo(20);
-            assertThat(user.balanceOf(destination)).isEqualTo(80);
-            assertThat(user.balanceOf(thirdWallet)).isZero();
+            assertBalance(source, 20);
+            assertBalance(destination, 80);
+            assertBalance(thirdWallet, 0);
         }
     }
 

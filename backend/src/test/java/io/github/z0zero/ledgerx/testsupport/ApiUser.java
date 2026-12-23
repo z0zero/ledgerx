@@ -95,10 +95,6 @@ public final class ApiUser {
         return Map.of("sourceWalletId", source, "destinationWalletId", destination, "amount", amount);
     }
 
-    public long balanceOf(UUID wallet) {
-        return get("/api/v1/wallets/" + wallet).getBody().path("balance").asLong();
-    }
-
     private static UUID idOf(ResponseEntity<JsonNode> created) {
         if (created.getStatusCode() != HttpStatus.CREATED) {
             throw new IllegalStateException("Test setup failed: " + created);

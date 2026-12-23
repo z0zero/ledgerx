@@ -94,7 +94,7 @@ class SandboxDisabledIT extends IntegrationTest {
                 });
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(user.balanceOf(destination)).isEqualTo(40_000);
+        assertBalance(destination, 40_000);
     }
 
     /** They can still be in the database, for example after the sandbox mode was switched off. */
