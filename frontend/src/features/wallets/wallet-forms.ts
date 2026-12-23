@@ -48,16 +48,18 @@ export function withSource(draft: TransferDraft, sourceWalletId: Uuid): Transfer
 }
 
 /** The balance does not matter here: an overdraft is a valid request, and declining it is the job of the ledger. */
-export function parseTransfer(draft: TransferDraft): Parsed<Transfer, TransferDraft> {
+export function parseTransfer(draft: TransferDraft, wallets: Wallet[]): Parsed<Transfer, TransferDraft> {
   const { sourceWalletId, destinationWalletId, amount } = draft;
-  if (sourceWalletId !== "" && destinationWalletId !== "" && isAllowed(amount)) {
+  // A wallet can disappear after it was chosen, for example with a reset in another tab.
+  const exists = (walletId: Uuid) => wallets.some(({ id }) => id === walletId);
+  if (exists(sourceWalletId) && exists(destinationWalletId) && isAllowed(amount)) {
     const note = draft.note.trim();
     return { input: { sourceWalletId, destinationWalletId, amount, ...(note !== "" && { note }) } };
   }
   return {
     errors: {
-      sourceWalletId: sourceWalletId === "" ? "Choose a wallet." : undefined,
-      destinationWalletId: destinationWalletId === "" ? "Choose a wallet." : undefined,
+      sourceWalletId: exists(sourceWalletId) ? undefined : "Choose a wallet.",
+      destinationWalletId: exists(destinationWalletId) ? undefined : "Choose a wallet.",
       amount: isAllowed(amount) ? undefined : AMOUNT_MESSAGE,
     },
   };

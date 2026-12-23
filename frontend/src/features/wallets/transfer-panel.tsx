@@ -26,7 +26,7 @@ export function TransferPanel({ wallets, source, transfer, onClose }: TransferPa
     movement: "transfer",
     payment: transfer,
     initial: newTransfer(source, wallets),
-    parse: parseTransfer,
+    parse: (values) => parseTransfer(values, wallets),
     next: (sent) => ({ ...sent, amount: null, note: "" }),
   });
 

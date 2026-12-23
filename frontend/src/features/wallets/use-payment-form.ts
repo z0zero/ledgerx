@@ -26,10 +26,12 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
 ) {
   const { movement, payment, initial, parse, next } = options;
   const { isLeaving, isStaying } = useAnswerBeforeLeaving(payment);
-  const [isUnclear, setIsUnclear] = useState(false);
+  /** What was sent without getting a clear answer. */
+  const [unanswered, setUnanswered] = useState<Input>();
+  const isUnclear = unanswered !== undefined;
   const { draft, change, restart, errors, failure, formProps } = useForm({
     initial,
-    parse,
+    parse: (values) => (isUnclear ? { input: unanswered } : parse(values)),
     onSubmit: submit,
     error: payment.error,
     fieldOf: { BALANCE_LIMIT_EXCEEDED: "amount" },
@@ -38,10 +40,10 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
   function submit(input: Input) {
     payment.mutate(input, {
       onSuccess: () => {
-        setIsUnclear(false);
+        setUnanswered(undefined);
         restart(next(draft));
       },
-      onError: (error) => setIsUnclear(isOutcomeUnknown(error)),
+      onError: (error) => setUnanswered(isOutcomeUnknown(error) ? input : undefined),
     });
   }
 

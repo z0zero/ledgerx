@@ -451,12 +451,36 @@ describe("a transfer", () => {
 
     const destination = screen.getByRole("combobox", { name: "To" });
     await waitFor(() => expect(destination).toHaveTextContent("Choose a wallet"));
+    await send();
+    expect(destination).toHaveAccessibleDescription("Choose a wallet.");
+    expect(destination).toHaveFocus();
     await userEvent.click(destination);
     await userEvent.click(screen.getByRole("option", { name: /Wallet C/ }));
     await send();
 
     expect(await screen.findByText("Transfer completed")).toBeVisible();
     await expect(server.callsOf(TRANSFER)[1]?.json()).resolves.toMatchObject({ destinationWalletId: "c" });
+  });
+
+  it("without an answer is repeated as it was, even if a wallet is gone in the meantime", async () => {
+    const { server } = await visit("/wallets", {
+      [WALLETS]: [listOf(walletA, walletB), listOf(walletA, { ...walletB, id: "c", name: "Wallet C" })],
+      [TRANSFER]: [noConnection(), problem(404, "WALLET_NOT_FOUND")],
+    });
+    await fillIn("25000");
+    await send();
+    const destination = screen.getByRole("combobox", { name: "To" });
+    await waitFor(() => expect(destination).toHaveTextContent("Choose a wallet"));
+    expect(destination).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(destination).toBeEnabled());
+    expect(destination).toHaveAccessibleDescription("Choose a wallet.");
+    const attempts = server.callsOf(TRANSFER);
+    const [body, sameBody] = await Promise.all(attempts.map((request) => request.text()));
+    const [key, sameKey] = keysOf(attempts);
+    expect([sameBody, sameKey]).toEqual([body, key]);
   });
 
   it("keeps its key until the outcome is known, even if the panel was closed", async () => {
