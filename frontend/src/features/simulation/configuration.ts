@@ -148,6 +148,10 @@ export function simulationRequest(config: SimulationConfig, scenario: Scenario):
 /** One message per input that cannot be sent as it is. */
 export type ConfigurationErrors = Partial<Record<keyof SimulationConfig, string>>;
 
+export function hasErrors(errors: ConfigurationErrors) {
+  return Object.keys(errors).length > 0;
+}
+
 export function validateConfiguration(config: SimulationConfig, scenario: Scenario) {
   const errors: ConfigurationErrors = {};
   for (const field of editableFields(scenario)) {

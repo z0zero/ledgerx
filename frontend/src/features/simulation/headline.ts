@@ -11,10 +11,13 @@ interface Headline {
   note?: string;
 }
 
+/** Says nothing about the outcome, because nobody knows it yet. */
+export const runningHeadline: Headline = { tone: "accent", icon: Ellipsis, title: "Simulation running" };
+
 /** What a run has shown, in a few words. Decided by what was observed, never by what was configured. */
 export function headlineOf(run: SimulationRun): Headline {
   if (run.status === "RUNNING") {
-    return { tone: "accent", icon: Ellipsis, title: "Simulation running" };
+    return runningHeadline;
   }
   if (run.status === "INTERRUPTED") {
     const note = "This run was interrupted before it finished.";
