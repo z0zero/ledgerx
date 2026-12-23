@@ -161,6 +161,7 @@ async function visit(address: string, script: Record<string, Reply | Reply[]> = 
     [
       { path: "/wallets", Component },
       { path: "/", element: "Another page" },
+      { path: "/slow", lazy: () => new Promise<never>(() => {}) },
     ],
     { initialEntries: [address] },
   );
@@ -176,7 +177,12 @@ async function visit(address: string, script: Record<string, Reply | Reply[]> = 
   return {
     server,
     address: () => router.state.location.pathname + router.state.location.search,
-    leave: (options?: RouterNavigateOptions) => act(() => router.navigate("/", options)),
+    /** Does not wait for the next page, because it may take a while. */
+    leave: (to = "/", options?: RouterNavigateOptions) =>
+      act(async () => {
+        void router.navigate(to, options);
+        await Promise.resolve();
+      }),
   };
 }
 
@@ -591,11 +597,21 @@ describe("a transfer", () => {
     expect(isLeaving ? answer : link).toHaveFocus();
   });
 
+  it("is not sent any more when another page is about to open", async () => {
+    const { server, leave } = await visit("/wallets", { [TRANSFER]: json(posted, { status: 201 }) });
+    await fillIn("25000");
+    await leave("/slow");
+
+    await send();
+
+    expect(server.callsOf(TRANSFER)).toHaveLength(0);
+  });
+
   it("does not hold the application back when the user has changed", async () => {
     const { leave } = await visit("/wallets", { [TRANSFER]: heldBack(noConnection()).reply });
     await fillIn("25000");
     await send();
-    await leave({ replace: true });
+    await leave("/", { replace: true });
 
     expect(screen.getByText("Another page")).toBeVisible();
   });

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
-import { NavigationType, useBlocker } from "react-router";
+import { NavigationType, useBlocker, useNavigation } from "react-router";
 import { describeMoneyFailure, type Movement } from "@/features/wallets/money-failure";
 import { isOutcomeUnknown } from "@/lib/api/idempotency";
 import type { TransferResult } from "@/lib/api/mutations";
@@ -26,6 +26,7 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
 ) {
   const { movement, payment, initial, parse, next } = options;
   const { isLeaving, isStaying } = useAnswerBeforeLeaving(payment);
+  const navigation = useNavigation();
   /** What was sent without getting a clear answer. */
   const [unanswered, setUnanswered] = useState<Input>();
   const isUnclear = unanswered !== undefined;
@@ -38,6 +39,10 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
   });
 
   function submit(input: Input) {
+    // The code of another page is still loading. That page would open without waiting for the answer.
+    if (navigation.state !== "idle") {
+      return;
+    }
     payment.mutate(input, {
       onSuccess: () => {
         setUnanswered(undefined);
