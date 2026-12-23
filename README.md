@@ -55,7 +55,7 @@ observations differ from the prediction.
 | The same money is never spent twice  | Row locks in a fixed order, which also rules out deadlocks                          | `PostingEngineIT`                      |
 | Duplicate requests move money once   | The idempotency key is claimed in the transaction that moves the money              | `IdempotencyIT`                        |
 | Failures leave nothing behind        | One database transaction per transfer                                               | `SimulationPaymentsIT`                 |
-| Users reach only their own data      | Every query is bound to the workspace of the caller                                 | `WalletsIT`, `LedgerApiIT`             |
+| Users reach only their own data      | Whatever a request asks for is looked up in the workspace of the caller             | `WalletsIT`, `LedgerApiIT`             |
 | History cannot be rewritten          | Triggers reject changes, and the application role has no privilege to make them     | `LedgerIntegrityIT`                    |
 
 The reasoning behind these mechanisms and what they cost is written down in the [decision records](docs/adr/README.md).

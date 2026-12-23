@@ -50,7 +50,7 @@ class PaymentMetrics {
                 case IDEMPOTENCY_KEY_REUSED -> count(Outcome.KEY_CONFLICT);
                 case INJECTED_FAULT -> count(Outcome.ROLLED_BACK);
                 default -> {
-                    // Refused before anything was written, for example because a wallet does not exist.
+                    // Refused without a decision about the money, for example because a wallet does not exist.
                 }
             }
             throw exception;

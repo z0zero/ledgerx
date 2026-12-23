@@ -43,5 +43,5 @@ statement sees the latest state, so they turn away writers at any other isolatio
 - **Application checks only**: during development, a deliberately careless writer without locks was able to spend the
   same balance twice until the trigger looked at both neighbours of an entry. That is the kind of mistake the database
   should catch.
-- **Row level security**: every query already contains the workspace, and composite keys protect writes. It would add a
-  third mechanism for the same rule.
+- **Row level security**: every lookup for a user already contains the workspace, and composite keys protect writes. It
+  would add a third mechanism for the same rule.

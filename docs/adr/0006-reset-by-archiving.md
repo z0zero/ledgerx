@@ -12,8 +12,8 @@ the property the project wants to demonstrate.
 All data of a user belongs to a workspace, and a user has exactly one active workspace. A reset marks the current
 workspace as archived and opens a new one with fresh demo wallets. Nothing is updated or deleted in the ledger.
 
-The workspace is also the isolation boundary. Every query starts from the active workspace of the authenticated user,
-and composite foreign keys keep references inside it.
+The workspace is also the isolation boundary. Whatever a request asks for is looked up in the active workspace of the
+authenticated user, and composite foreign keys keep references inside it.
 
 ## Consequences
 

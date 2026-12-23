@@ -80,6 +80,7 @@ class SystemMonitor {
                 payments("rolled_back"));
     }
 
+    /** Counted by the payment module, which this one must not depend on. */
     private long payments(String outcome) {
         return (long)
                 meters.get("ledgerx.payments").tag("outcome", outcome).counter().count();

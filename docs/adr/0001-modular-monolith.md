@@ -23,6 +23,9 @@ The allowed dependencies are written down as tests (`ArchitectureTest`, ArchUnit
 - Modules can be read, tested and reviewed one at a time, and the boundaries show where the application could be split
   later.
 - All modules scale and fail together. That is acceptable for this workload.
+- The tests know the boundaries of the code, not those of the tables. The sandbox crosses them on purpose: its own SQL
+  looks into the tables of the ledger and the wallets, because a judge that asked the code under examination would
+  confirm its mistakes. It never commits a change there.
 
 ## Alternatives considered
 

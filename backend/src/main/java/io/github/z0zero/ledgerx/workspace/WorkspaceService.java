@@ -10,8 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Owns the isolation boundary. A user works in exactly one active workspace, and every query in the other modules is
- * restricted to the workspace returned here, so data of other users is unreachable by construction.
+ * Owns the isolation boundary. A user works in exactly one active workspace. Whatever a request asks for, the other modules
+ * look it up in the workspace returned here, so they cannot find data of other users.
  */
 @Service
 @Transactional
