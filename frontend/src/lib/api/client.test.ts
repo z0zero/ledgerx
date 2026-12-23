@@ -156,13 +156,23 @@ describe("failures", () => {
     const server = scriptFetch({ [WALLETS]: heldBack(json({ wallets: [], totalBalance: 0 })).reply });
     const controller = new AbortController();
 
+    const reason = new DOMException("Nobody waits for it any more", "AbortError");
     const call = read(api.GET("/api/v1/wallets", { signal: controller.signal }));
-    const outcome = expect(call).rejects.toMatchObject({ name: "AbortError" });
+    const outcome = expect(call).rejects.toBe(reason);
     await vi.waitFor(() => expect(server.requests).toHaveLength(1));
-    controller.abort();
+    controller.abort(reason);
 
     await outcome;
     expect(server.requests[0]?.signal.aborted).toBe(true);
+  });
+
+  it("does without AbortSignal.any, because some browsers do not have it yet", async () => {
+    vi.spyOn(AbortSignal, "any").mockImplementation(() => {
+      throw new TypeError("AbortSignal.any is not a function");
+    });
+    scriptFetch({ [WALLETS]: json({ wallets: [], totalBalance: 0 }) });
+
+    await expect(getWallets()).resolves.toEqual({ wallets: [], totalBalance: 0 });
   });
 
   it("does not send a request that is cancelled already", async () => {
