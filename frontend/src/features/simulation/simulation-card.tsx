@@ -7,8 +7,8 @@ import { keyChecks } from "@/features/simulation/checks";
 import { headlineOf, runningHeadline } from "@/features/simulation/headline";
 import { lanesOfPreview, lanesOfRun, walletsOfPreview, walletsOfRun } from "@/features/simulation/lanes";
 import { isFinished } from "@/features/simulation/outcomes";
-import { useHasLasted } from "@/features/simulation/use-has-lasted";
 import type { RunStatus, SimulationPreview, SimulationRun } from "@/lib/api/types";
+import { useHasLasted } from "@/lib/hooks/use-has-lasted";
 import { cn } from "@/lib/utils";
 
 /** Most runs are over sooner. Their plan stays until the replay takes its place. */

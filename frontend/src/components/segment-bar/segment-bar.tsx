@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Tone } from "@/components/status";
+import { fills, type Tone } from "@/components/tones";
 import { cn } from "@/lib/utils";
 
 export interface Segment {
@@ -7,14 +7,6 @@ export interface Segment {
   tone: Tone;
   label: string;
 }
-
-const colors: Record<Tone, string> = {
-  success: "bg-success",
-  warning: "bg-warning",
-  danger: "bg-danger",
-  accent: "bg-indigo",
-  neutral: "bg-idle",
-};
 
 /**
  * One segment per item, for example per request. Screen readers get a single image that is described by `label`. The bar stays
@@ -36,7 +28,7 @@ export function SegmentBar({ segments, label }: { segments: Segment[]; label: st
             title={segment.label}
             className={cn(
               "h-14 rounded-[clamp(1px,20cqi/var(--count),3px)] forced-color-adjust-none",
-              colors[segment.tone],
+              fills[segment.tone],
             )}
           />
         ))}
@@ -52,7 +44,7 @@ export function SegmentLegend({ items }: { items: Segment[] }) {
         <li key={item.id} className="flex items-center gap-3">
           <span
             aria-hidden
-            className={cn("size-6 shrink-0 rounded-[0.25em] forced-color-adjust-none", colors[item.tone])}
+            className={cn("size-6 shrink-0 rounded-[0.25em] forced-color-adjust-none", fills[item.tone])}
           />
           {item.label}
         </li>

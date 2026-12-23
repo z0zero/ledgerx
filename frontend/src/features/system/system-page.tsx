@@ -6,17 +6,17 @@ import { ConnectionPool } from "@/features/system/connection-pool";
 import { SystemStatus } from "@/features/system/system-status";
 import { Traffic } from "@/features/system/traffic";
 import { TransactionEngine } from "@/features/system/transaction-engine";
-import { useOverdue } from "@/features/system/use-overdue";
 import { BackendUnreachableError, describeError } from "@/lib/api/client";
 import { metricsQuery } from "@/lib/api/queries";
+import { useHasLasted } from "@/lib/hooks/use-has-lasted";
 import { cn } from "@/lib/utils";
 
 /** A server that takes longer to answer is as good as gone. */
-const PATIENCE = 10_000;
+const PATIENCE_MS = 10_000;
 
 export function Component() {
   const { data: metrics, error, isFetching, refetch } = useQuery(metricsQuery());
-  const isOverdue = useOverdue(isFetching, PATIENCE);
+  const isOverdue = useHasLasted(isFetching, PATIENCE_MS);
   // Without data every new attempt starts without an error, and the page would flicker with each of them.
   const [lastError, setLastError] = useState(error);
   if (error && error !== lastError) {

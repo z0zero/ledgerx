@@ -1,6 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { SectionHeading } from "@/components/section-heading";
 import { SegmentBar, type Segment } from "@/components/segment-bar/segment-bar";
+import { fills } from "@/components/tones";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PendingText } from "@/features/system/pending-text";
 import { Reading } from "@/features/system/reading";
@@ -13,21 +14,18 @@ const states = [
   {
     id: "active",
     tone: "accent",
-    color: "bg-indigo",
     name: "In use",
     explanation: "Working for a request right now",
   },
   {
     id: "idle",
     tone: "success",
-    color: "bg-success",
     name: "Ready",
     explanation: "Open and free for the next request",
   },
   {
     id: "unopened",
     tone: "neutral",
-    color: "bg-idle",
     name: "Not opened",
     explanation: "Opened as soon as more are needed",
   },
@@ -54,14 +52,17 @@ export function ConnectionPool({ pool }: { pool: Pool | undefined }) {
         {counts ? <ConnectionBar counts={counts} /> : <Skeleton className="h-14" />}
       </div>
       <dl className="mx-inset @4xl:row-span-4 @4xl:grid @4xl:grid-rows-subgrid">
-        {states.map(({ id, color, name, explanation }) => (
+        {states.map(({ id, tone, name, explanation }) => (
           <Reading
             key={id}
             name={name}
             count={counts?.[id]}
             explanation={explanation}
             mark={
-              <span aria-hidden className={`size-6 rounded-[0.25em] forced-color-adjust-none ${color}`} />
+              <span
+                aria-hidden
+                className={`size-6 rounded-[0.25em] forced-color-adjust-none ${fills[tone]}`}
+              />
             }
           />
         ))}

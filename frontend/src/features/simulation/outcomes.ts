@@ -1,5 +1,5 @@
 import { Check, CircleQuestionMark, Minus, RotateCw, Undo2, X, type LucideIcon } from "lucide-react";
-import type { Tone } from "@/components/status";
+import type { Tone } from "@/components/tones";
 import type { Outcome, SimulatedRequest, SimulationRun } from "@/lib/api/types";
 import { formatCount, pluralize } from "@/lib/format";
 

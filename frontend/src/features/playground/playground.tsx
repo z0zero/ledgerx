@@ -27,7 +27,6 @@ import { playgroundPath, type PlaygroundAddress } from "@/features/simulation/pl
 import { replayOf } from "@/features/simulation/replay";
 import { SimulationCard, type SimulationState } from "@/features/simulation/simulation-card";
 import { SimulationCardSkeleton } from "@/features/simulation/simulation-card-skeleton";
-import { useHasLasted } from "@/features/simulation/use-has-lasted";
 import { describeError } from "@/lib/api/client";
 import { useRunSimulation } from "@/lib/api/mutations";
 import type {
@@ -39,6 +38,7 @@ import type {
   Uuid,
 } from "@/lib/api/types";
 import { formatRupiah } from "@/lib/format";
+import { useHasLasted } from "@/lib/hooks/use-has-lasted";
 import { cn } from "@/lib/utils";
 
 /** An amount is often wrong for a moment while somebody types it. Only what stays wrong is worth a message. */

@@ -8,7 +8,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import type { Tone } from "@/components/status";
+import type { Tone } from "@/components/tones";
 import { playgroundPath } from "@/features/simulation/playground-address";
 import type { ActivityItem } from "@/lib/api/types";
 import { formatRupiah, formatSignedRupiah } from "@/lib/format";

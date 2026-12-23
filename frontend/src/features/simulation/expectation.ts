@@ -1,4 +1,4 @@
-import type { Tone } from "@/components/status";
+import type { Tone } from "@/components/tones";
 import { walletsOfPreview } from "@/features/simulation/lanes";
 import { segmentChart, type SegmentChart } from "@/features/simulation/segments";
 import type { ExpectedOutcome, OutcomeCounts, SimulationPreview } from "@/lib/api/types";

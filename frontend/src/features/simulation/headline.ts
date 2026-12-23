@@ -1,5 +1,5 @@
 import { Check, Ellipsis, Minus, X, type LucideIcon } from "lucide-react";
-import type { Tone } from "@/components/status";
+import type { Tone } from "@/components/tones";
 import { isFinished } from "@/features/simulation/outcomes";
 import type { OutcomeCounts, SimulationRun } from "@/lib/api/types";
 import { formatCount, formatRupiah } from "@/lib/format";
