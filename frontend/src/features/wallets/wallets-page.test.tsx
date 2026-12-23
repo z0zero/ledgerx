@@ -374,6 +374,7 @@ it("offers a top-up without an answer again, but only for the same wallet", asyn
   await press("Close");
   await press("Add funds to Wallet A");
   expect(amount()).toHaveValue("50.000");
+  expect(screen.getByRole("button", { name: "Rp100.000" })).toBeDisabled();
   expect(screen.getByRole("alert")).toHaveTextContent(
     /^Your attempt from .* got no answer, so the funds may or may not have been added\. It is safe to try again: they cannot be added twice\.$/,
   );
@@ -382,6 +383,23 @@ it("offers a top-up without an answer again, but only for the same wallet", asyn
   expect(amount()).toHaveValue("");
   expect(amount()).toHaveFocus();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+it("offers a top-up again whose answer nobody has seen", async () => {
+  const { reply, release } = heldBack(json(funded, { status: 201 }));
+  const { server, leave } = await visit("/wallets", { [TOP_UP_A]: [reply, json(funded, REPLAYED)] });
+  await press("Add funds to Wallet A");
+  await userEvent.type(amount(), "50000{Enter}");
+  await leave("/", { replace: true });
+  release();
+  await leave("/wallets");
+
+  await press("Add funds to Wallet A");
+  await press("Try again");
+
+  expect(await screen.findByRole("heading", { name: "Already added" })).toBeVisible();
+  const [first, second] = keysOf(server.callsOf(TOP_UP_A));
+  expect(second).toBe(first);
 });
 
 it("leads a new user to a first wallet and then to its funds", async () => {
@@ -651,19 +669,23 @@ describe("a transfer", () => {
     expect(other).not.toBe(first);
   });
 
-  it("is not offered again when one of its wallets is gone", async () => {
+  it.each([
+    ["source", "From", [walletC, walletB], ["Wallet C", "Wallet B"]],
+    ["destination", "To", [walletA, walletC], ["Wallet A", "Wallet C"]],
+  ])("is not offered again when its %s is gone", async (_, label, left, choice) => {
     await visit("/wallets", {
-      [WALLETS]: [listOf(walletA, walletB), listOf(walletA, walletC)],
+      [WALLETS]: [listOf(walletA, walletB), listOf(...left)],
+      [HISTORY_C]: historyOf(),
       [TRANSFER]: noConnection(),
     });
     await lose("25000");
     await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "To" })).toHaveTextContent("Choose a wallet"),
+      expect(screen.getByRole("combobox", { name: label })).toHaveTextContent("Choose a wallet"),
     );
     await press("Close");
     await press("Transfer");
 
-    expect(screen.getByRole("combobox", { name: "To" })).toHaveTextContent("Wallet C");
+    expect(chosenWallets()).toEqual(choice);
     expect(amount()).toHaveValue("");
   });
 
@@ -709,7 +731,12 @@ describe("a transfer", () => {
       headers: { "Idempotency-Replayed": "true" },
     });
     const { server } = await visit("/wallets", {
-      [TRANSFER]: [noConnection(), declinedBefore, json(posted, { status: 201 })],
+      [TRANSFER]: [
+        noConnection(),
+        declinedBefore,
+        json(posted, { status: 201 }),
+        json(posted, { status: 201 }),
+      ],
     });
     await lose("25000");
     const titles = new Set<string | null>();
@@ -724,9 +751,13 @@ describe("a transfer", () => {
     observer.disconnect();
     // Nobody has to see the old refusal.
     expect([...titles]).toEqual(["Transfer completed"]);
-    const [first, second, third] = keysOf(server.callsOf(TRANSFER));
+    await press("New transfer");
+    await userEvent.type(amount(), "25000");
+    await send();
+    await screen.findByRole("heading", { name: "Transfer completed" });
+    const [first, second, third, next] = keysOf(server.callsOf(TRANSFER));
     expect(second).toBe(first);
-    expect(third).not.toBe(first);
+    expect(new Set([first, third, next]).size).toBe(3);
   });
 
   it("keeps its result when the button that sent it was clicked twice", async () => {
@@ -870,6 +901,17 @@ describe("the answer to a payment next to the page", () => {
   }
 
   const link = () => screen.getByRole("link", { name: /Wallet B/ });
+
+  it("makes room for a new payment when somebody presses the button of the page again", async () => {
+    const { release } = await sendAgain("Transfer", TRANSFER, json(posted, REPLAYED));
+    release();
+    await screen.findByRole("heading", { name: "Already completed" });
+
+    await press("Transfer");
+
+    expect(amount()).toHaveValue("");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 
   it("leaves the focus with somebody who has moved on to the page", async () => {
     const { release } = await sendAgain("Transfer", TRANSFER, overdraft);
