@@ -69,6 +69,9 @@ logging:
   pattern:
     correlation: "[%X{requestId:-}] "
   include-application-name: false
+  level:
+    # Quotes the headers of invalid requests, which can contain the cookie of a session.
+    org.apache.coyote.http11: warn
 
 ledgerx:
   sandbox:
