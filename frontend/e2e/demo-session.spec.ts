@@ -48,7 +48,8 @@ test("the wallets of one visitor do not exist for another", async ({ page, brows
   const otherPage = await stranger.newPage();
   await visit(otherPage, wallet.pathname + wallet.search);
 
-  // The address is not valid here, so the page falls back to the wallets of the second visitor.
+  // The address is not valid here. The page says so and falls back to the wallets of the second visitor.
+  await expect(otherPage.getByText("This wallet is not available")).toBeVisible();
   await expect(otherPage.getByRole("link", { name: /Wallet A/ })).toBeVisible();
   await expect(otherPage).not.toHaveURL(wallet.href);
   await stranger.close();

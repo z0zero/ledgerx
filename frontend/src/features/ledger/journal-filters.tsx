@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { Navigate } from "react-router";
+import { Unavailable } from "@/components/unavailable";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -104,23 +104,25 @@ function FilterSelect<Option extends string>({
 }
 
 interface LinkedFilterProps {
+  /** What the transactions belong to. */
+  what: string;
   /** The view without this filter. */
   rest: LedgerView;
   onRemove: (rest: LedgerView) => void;
 }
 
-function RunFilter({ run, rest, onRemove }: LinkedFilterProps & { run: Uuid }) {
-  return <LinkedFilter {...useRunName(run)} rest={rest} onRemove={onRemove} />;
+function RunFilter({ run, ...props }: Omit<LinkedFilterProps, "what"> & { run: Uuid }) {
+  return <LinkedFilter what="simulation run" {...useRunName(run)} {...props} />;
 }
 
-function AccountFilter({ account, rest, onRemove }: LinkedFilterProps & { account: Uuid }) {
-  return <LinkedFilter {...useAccountName(account)} rest={rest} onRemove={onRemove} />;
+function AccountFilter({ account, ...props }: Omit<LinkedFilterProps, "what"> & { account: Uuid }) {
+  return <LinkedFilter what="wallet" {...useAccountName(account)} {...props} />;
 }
 
 /** Comes from a link and can only be taken away. */
-function LinkedFilter({ name, isMissing, rest, onRemove }: LinkedFilterProps & FilterName) {
+function LinkedFilter({ what, name, isMissing, rest, onRemove }: LinkedFilterProps & FilterName) {
   if (isMissing) {
-    return <Navigate to={{ search: searchOf(rest) }} replace />;
+    return <Unavailable what={what} to={{ search: searchOf(rest) }} />;
   }
   if (!name) {
     return <Skeleton className="h-11 w-80 max-w-full" />;

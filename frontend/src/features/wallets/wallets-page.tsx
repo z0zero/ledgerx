@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRightLeft, Plus } from "lucide-react";
-import { Navigate, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Kpi, KpiStrip } from "@/components/kpi-strip";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState, ErrorState } from "@/components/states";
+import { Unavailable } from "@/components/unavailable";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddFundsPanel } from "@/features/wallets/add-funds-panel";
@@ -127,7 +128,7 @@ function Workspace({ wallets, totalBalance, isRefreshing }: Wallets & { isRefres
           <>
             <WalletHistorySkeleton />
             {/* Not before the list is up to date, because the wallet may have been created a moment ago. */}
-            {!isRefreshing && <Navigate to={{ search: "" }} replace />}
+            {!isRefreshing && <Unavailable what="wallet" to={{ search: "" }} />}
           </>
         )
       )}

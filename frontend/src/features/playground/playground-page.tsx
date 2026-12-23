@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { Navigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { PageHeader } from "@/components/page-header";
 import { ErrorState } from "@/components/states";
+import { Unavailable } from "@/components/unavailable";
 import { Playground } from "@/features/playground/playground";
 import { PlaygroundSkeleton } from "@/features/playground/playground-skeleton";
 import { scenarioOfSlug } from "@/features/simulation/configuration";
@@ -26,7 +27,7 @@ function AddressedPlayground() {
   const run = useQuery({ ...simulationRunQuery(address.run ?? ""), enabled: address.run !== undefined });
 
   if (hasCode(run.error, "SIMULATION_NOT_FOUND")) {
-    return <Navigate replace to={playgroundPath({ scenario: address.scenario })} />;
+    return <Unavailable what="simulation run" to={playgroundPath({ scenario: address.scenario })} />;
   }
   if (scenarios.isError && !scenarios.data) {
     return <ErrorState {...describeError(scenarios.error)} onRetry={() => void scenarios.refetch()} />;

@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ShieldCheck, TriangleAlert } from "lucide-react";
-import { Link, Navigate } from "react-router";
+import { Link } from "react-router";
 import { ArrowLink } from "@/components/arrow-link";
 import { CodeBlock } from "@/components/code-block";
 import { CopyButton } from "@/components/copy-button";
 import { DetailList, DetailRow } from "@/components/detail-list";
 import { SidePanel } from "@/components/side-panel";
 import { ErrorState } from "@/components/states";
+import { Unavailable } from "@/components/unavailable";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { everything, searchOf, type LedgerView } from "@/features/ledger/ledger-view";
@@ -32,7 +33,7 @@ export function TransactionInspector({ id, known, view, onClose }: TransactionIn
   const [tab, setTab] = useState("summary");
 
   if (hasCode(error, "TRANSACTION_NOT_FOUND")) {
-    return <Navigate to={{ search: searchOf({ ...view, transaction: undefined }) }} replace />;
+    return <Unavailable what="transaction" to={{ search: searchOf({ ...view, transaction: undefined }) }} />;
   }
   return (
     <SidePanel
