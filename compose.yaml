@@ -45,7 +45,8 @@ services:
       # The local environment is served over plain HTTP.
       LEDGERX_COOKIE_SECURE: "false"
     ports:
-      - "${LEDGERX_BIND_ADDRESS:-127.0.0.1}:8080:8080"
+      # Only for this machine. Other devices use the API through the web server, which keeps slow clients away from the backend.
+      - "127.0.0.1:8080:8080"
     depends_on:
       database:
         condition: service_healthy
