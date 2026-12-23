@@ -12,4 +12,10 @@ record ExpectedOutcome(
         boolean determinable,
         String basis,
         @Nullable OutcomeCounts counts,
-        @Nullable FinalBalances finalBalances) {}
+        @Nullable FinalBalances finalBalances) {
+
+    /** @param sentence what else has to happen */
+    ExpectedOutcome andThen(String sentence) {
+        return new ExpectedOutcome(determinable, basis + sentence, counts, finalBalances);
+    }
+}

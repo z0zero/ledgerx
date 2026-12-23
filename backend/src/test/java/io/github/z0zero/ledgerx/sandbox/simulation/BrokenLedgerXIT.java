@@ -243,7 +243,8 @@ class BrokenLedgerXIT extends SimulationIntegrationTest {
         JsonNode run = run(LEDGER_RECONCILIATION, DEFAULTS);
 
         assertFailed(run, "ANSWERS_MATCH_LEDGER");
-        assertThat(rows(run.path("checks"), "label", "expected", "actual")).contains("Mismatched answers | 0 | 20");
+        assertThat(rows(run.path("checks"), "label", "expected", "actual"))
+                .contains("Answers that differ from the ledger | 0 | 20");
     }
 
     /** How many of these transfers complete is open, but whoever has enough money must not be turned away. */

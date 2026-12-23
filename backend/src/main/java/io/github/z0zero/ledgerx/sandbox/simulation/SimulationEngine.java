@@ -129,9 +129,9 @@ class SimulationEngine {
     }
 
     private @Nullable Drift injectDrift(StartedRun run) {
-        Long amount = run.plan().config().driftAmount();
-        return amount == null || amount == 0
-                ? null
-                : driftProbe.inject(run.workspaceIds().getFirst(), run.source(), amount);
+        SimulationConfig config = run.plan().config();
+        return config.falsifiesABalance()
+                ? driftProbe.inject(run.workspaceIds().getFirst(), run.source(), config.driftAmount())
+                : null;
     }
 }

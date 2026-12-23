@@ -124,8 +124,8 @@ class RequestPlannerTest {
                         tuple(Action.READ_WALLET, "Read wallet", null, Probe.FOREIGN_WALLET),
                         tuple(Action.READ_HISTORY, "Read history", null, Probe.FOREIGN_WALLET),
                         tuple(Action.TRANSFER, "Transfer out", 50_000L, Probe.FOREIGN_WALLET),
-                        tuple(Action.TRANSFER, "Transfer without a token", 50_000L, Probe.NO_TOKEN),
-                        tuple(Action.TRANSFER, "Transfer with a forged token", 50_000L, Probe.FORGED_TOKEN));
+                        tuple(Action.TRANSFER, "Missing token", 50_000L, Probe.NO_TOKEN),
+                        tuple(Action.TRANSFER, "Forged token", 50_000L, Probe.FORGED_TOKEN));
     }
 
     @Test

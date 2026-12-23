@@ -17,4 +17,9 @@ record SimulationConfig(
         @Nullable IdempotencyMode idempotency,
         @Nullable Stage faultStage,
         @Nullable Boolean retryAfterFailure,
-        @Nullable Long driftAmount) {}
+        @Nullable Long driftAmount) {
+
+    boolean falsifiesABalance() {
+        return driftAmount != null && driftAmount > 0;
+    }
+}

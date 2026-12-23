@@ -60,8 +60,8 @@ final class RequestPlanner {
                         attemptToRead(1, Action.READ_WALLET, "Read wallet"),
                         attemptToRead(2, Action.READ_HISTORY, "Read history"),
                         attemptToTransfer(3, "Transfer out", amount, Probe.FOREIGN_WALLET),
-                        attemptToTransfer(4, "Transfer without a token", amount, Probe.NO_TOKEN),
-                        attemptToTransfer(5, "Transfer with a forged token", amount, Probe.FORGED_TOKEN))
+                        attemptToTransfer(4, "Missing token", amount, Probe.NO_TOKEN),
+                        attemptToTransfer(5, "Forged token", amount, Probe.FORGED_TOKEN))
                 .map(RequestPlanner::alone)
                 .toList();
     }

@@ -32,12 +32,18 @@ class RunChecksTest {
                         tuple(CheckCode.COMPLETED, "Completed", true, Unit.COUNT, 1L, 1L),
                         tuple(CheckCode.DECLINED, "Declined", true, Unit.COUNT, 1L, 1L),
                         tuple(CheckCode.UNEXPECTED_ERRORS, "Unexpected errors", true, Unit.COUNT, 0L, 0L),
-                        tuple(CheckCode.CONCURRENCY, "Overlapping requests", true, Unit.COUNT, "At least 2", 2L),
+                        tuple(CheckCode.CONCURRENCY, "Requests in flight at once", true, Unit.COUNT, "At least 2", 2L),
                         tuple(CheckCode.SOURCE_BALANCE, "Wallet A balance", true, Unit.RUPIAH, 20_000L, 20_000L),
                         tuple(CheckCode.DESTINATION_BALANCE, "Wallet B balance", true, Unit.RUPIAH, 80_000L, 80_000L),
                         tuple(CheckCode.FUNDS_CONSERVED, "Total funds", true, Unit.RUPIAH, 100_000L, 100_000L),
                         tuple(CheckCode.LEDGER_ENTRIES, "Ledger entries", true, Unit.COUNT, 2L, 2L),
-                        tuple(CheckCode.ANSWERS_MATCH_LEDGER, "Mismatched answers", true, Unit.COUNT, 0L, 0L),
+                        tuple(
+                                CheckCode.ANSWERS_MATCH_LEDGER,
+                                "Answers that differ from the ledger",
+                                true,
+                                Unit.COUNT,
+                                0L,
+                                0L),
                         tuple(CheckCode.LEDGER_BALANCED, "Ledger", true, Unit.STATE, "Balanced", "Balanced"),
                         tuple(CheckCode.NO_NEGATIVE_BALANCE, "Negative balances", true, Unit.COUNT, 0L, 0L));
         assertThat(RunChecks.verdict(checks)).isEqualTo(RunStatus.PASSED);
@@ -183,7 +189,7 @@ class RunChecksTest {
                         "Wallet B balance",
                         "Total funds",
                         "Ledger entries",
-                        "Mismatched answers",
+                        "Answers that differ from the ledger",
                         "Ledger",
                         "Negative balances");
         assertFails(
@@ -230,7 +236,8 @@ class RunChecksTest {
 
         assertThat(reconciled.get().check())
                 .last()
-                .isEqualTo(new Check(CheckCode.DRIFT_DETECTED, "Drift detected", true, Unit.RUPIAH, 7_000L, 7_000L));
+                .isEqualTo(
+                        new Check(CheckCode.DRIFT_DETECTED, "Tampering detected", true, Unit.RUPIAH, 7_000L, 7_000L));
         assertFails(
                 reconciled, run -> run.drift = new Drift("Wallet A", 7_000, false, 0, true), CheckCode.DRIFT_DETECTED);
         assertFails(

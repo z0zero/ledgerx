@@ -52,7 +52,8 @@ final class RunChecks {
                 "Ledger entries",
                 (long) ENTRIES_PER_TRANSFER * decisive.completed(),
                 ledger.entryCount()));
-        checks.add(Check.count(CheckCode.ANSWERS_MATCH_LEDGER, "Mismatched answers", 0L, mismatchedAnswers));
+        checks.add(Check.count(
+                CheckCode.ANSWERS_MATCH_LEDGER, "Answers that differ from the ledger", 0L, mismatchedAnswers));
         checks.add(Check.state(
                 CheckCode.LEDGER_BALANCED, "Ledger", BALANCED, ledger.balanced() ? BALANCED : OUT_OF_BALANCE));
         checks.add(Check.count(CheckCode.NO_NEGATIVE_BALANCE, "Negative balances", 0L, ledger.negativeWallets()));
@@ -106,7 +107,7 @@ final class RunChecks {
     private static Check concurrency(int peak) {
         return new Check(
                 CheckCode.CONCURRENCY,
-                "Overlapping requests",
+                "Requests in flight at once",
                 peak >= SMALLEST_RACE,
                 Check.Unit.COUNT,
                 "At least " + SMALLEST_RACE,
@@ -132,7 +133,7 @@ final class RunChecks {
     private static Check detection(Drift drift) {
         return new Check(
                 CheckCode.DRIFT_DETECTED,
-                "Drift detected",
+                "Tampering detected",
                 drift.detected() && drift.reportedDifference() == drift.injected() && drift.revertedAfterwards(),
                 Check.Unit.RUPIAH,
                 drift.injected(),

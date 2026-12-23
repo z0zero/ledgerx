@@ -116,6 +116,17 @@ class ExpectedOutcomeCalculatorTest {
         assertThat(expected.basis()).isEqualTo("Based on who owns the wallet.");
     }
 
+    @Test
+    void tellsWhatDecidesTheOutcome() {
+        assertThat(duplicates(100_000, 25_000, 5, IdempotencyMode.SHARED_KEY).basis())
+                .isEqualTo("Based on the starting balance and the shared key.");
+        assertThat(duplicates(100_000, 25_000, 5, IdempotencyMode.UNIQUE_KEYS).basis())
+                .isEqualTo("Based on the starting balance.");
+        assertThat(crash(100_000, Stage.AFTER_DEBIT, true).basis())
+                .isEqualTo("Based on the starting balance and the simulated crash.");
+        assertThat(crash(39_999, Stage.AFTER_DEBIT, true).basis()).isEqualTo("Based on the starting balance.");
+    }
+
     @ParameterizedTest
     @CsvSource({
         "100000, 5000, 20, 20, 0, 100000, 100000",
@@ -138,6 +149,20 @@ class ExpectedOutcomeCalculatorTest {
     void makesNoPredictionWhenTheOrderDecides(long balance, long amount, int requests) {
         assertThat(expect(ScenarioId.LEDGER_RECONCILIATION, Samples.config(balance, amount, requests)))
                 .isEqualTo(new ExpectedOutcome(false, "Depends on the order in which the transfers run.", null, null));
+    }
+
+    @Test
+    void expectsReconciliationToDetectTamperingWhateverTheTransfersDo() {
+        assertThat(expect(ScenarioId.LEDGER_RECONCILIATION, Samples.tampered(100_000, 5_000, 20, 7_000))
+                        .basis())
+                .isEqualTo("Based on the starting balance. Reconciliation has to detect the simulated tampering.");
+        assertThat(expect(ScenarioId.LEDGER_RECONCILIATION, Samples.tampered(49_999, 5_000, 20, 1))
+                        .basis())
+                .isEqualTo("Depends on the order in which the transfers run."
+                        + " Reconciliation has to detect the simulated tampering.");
+        assertThat(expect(ScenarioId.LEDGER_RECONCILIATION, Samples.tampered(100_000, 5_000, 20, 0))
+                        .basis())
+                .isEqualTo("Based on the starting balance.");
     }
 
     /** Plays through every order of execution instead of trusting the formula. */

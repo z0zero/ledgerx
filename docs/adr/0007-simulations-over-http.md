@@ -29,8 +29,8 @@ from tokens of the engine, and the code does not exist when the sandbox mode is 
 - Durations include the complete stack and vary between runs. They are measurements, not benchmarks: client and server
   share one machine.
 - One simulation occupies up to 50 server threads for a moment. Limits apply per user and for the whole sandbox.
-- `Overlapping requests` is what the client sees: how many requests were on their way at the same time. Whether the
-  database transactions overlapped too depends on the machine. During the review they did in 58 of 60 runs with two
+- `Requests in flight at once` is what the client sees: how many requests were on their way at the same time. Whether
+  the database transactions overlapped too depends on the machine. During the review they did in 58 of 60 runs with two
   requests and in every run with ten or more.
 - A request without an answer after 15 seconds makes the run fail. An overloaded server may still carry it out later, so
   the balances of such a run can change after the result was recorded.

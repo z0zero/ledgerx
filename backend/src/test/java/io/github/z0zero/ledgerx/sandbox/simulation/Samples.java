@@ -45,6 +45,10 @@ final class Samples {
         return new SimulationConfig(startingBalance, amount, requestCount, mode, null, null, null);
     }
 
+    static SimulationConfig tampered(long startingBalance, long amount, int requestCount, long driftAmount) {
+        return new SimulationConfig(startingBalance, amount, requestCount, null, null, null, driftAmount);
+    }
+
     static SimulationConfig crash(long startingBalance, long amount, Stage stage, boolean retry) {
         return new SimulationConfig(startingBalance, amount, null, null, stage, retry, null);
     }

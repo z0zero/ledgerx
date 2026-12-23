@@ -105,12 +105,12 @@ class SimulationsIT extends SimulationIntegrationTest {
                         "Completed | 1 | 1 | true",
                         "Declined | 1 | 1 | true",
                         "Unexpected errors | 0 | 0 | true",
-                        "Overlapping requests | At least 2 | 2 | true",
+                        "Requests in flight at once | At least 2 | 2 | true",
                         "Wallet A balance | 20000 | 20000 | true",
                         "Wallet B balance | 80000 | 80000 | true",
                         "Total funds | 100000 | 100000 | true",
                         "Ledger entries | 2 | 2 | true",
-                        "Mismatched answers | 0 | 0 | true",
+                        "Answers that differ from the ledger | 0 | 0 | true",
                         "Ledger | Balanced | Balanced | true",
                         "Negative balances | 0 | 0 | true");
         assertThat(rows(run.path("wallets"), "role", "name", "owner", "balanceBefore", "balanceAfter"))
@@ -166,7 +166,7 @@ class SimulationsIT extends SimulationIntegrationTest {
                         "Wallet B balance | 25000 | 25000 | true",
                         "Total funds | 100000 | 100000 | true",
                         "Ledger entries | 2 | 2 | true",
-                        "Mismatched answers | 0 | 0 | true",
+                        "Answers that differ from the ledger | 0 | 0 | true",
                         "Ledger | Balanced | Balanced | true",
                         "Negative balances | 0 | 0 | true");
     }
@@ -342,8 +342,8 @@ class SimulationsIT extends SimulationIntegrationTest {
                         "1 | READ_WALLET | null | Read wallet | null | 404",
                         "2 | READ_HISTORY | null | Read history | null | 404",
                         "3 | TRANSFER | SOURCE_TO_DESTINATION | Transfer out | 50000 | 404",
-                        "4 | TRANSFER | SOURCE_TO_DESTINATION | Transfer without a token | 50000 | 401",
-                        "5 | TRANSFER | SOURCE_TO_DESTINATION | Transfer with a forged token | 50000 | 401");
+                        "4 | TRANSFER | SOURCE_TO_DESTINATION | Missing token | 50000 | 401",
+                        "5 | TRANSFER | SOURCE_TO_DESTINATION | Forged token | 50000 | 401");
         assertThat(rows(run.path("requests"), "outcome", "reason", "explanation"))
                 .containsExactly(
                         "BLOCKED | Not your wallet | The wallet belongs to another user, so LedgerX answered as if it did"
@@ -370,7 +370,7 @@ class SimulationsIT extends SimulationIntegrationTest {
                         "Wallet B balance | 0 | 0 | true",
                         "Total funds | 100000 | 100000 | true",
                         "Ledger entries | 0 | 0 | true",
-                        "Mismatched answers | 0 | 0 | true",
+                        "Answers that differ from the ledger | 0 | 0 | true",
                         "Ledger | Balanced | Balanced | true",
                         "Negative balances | 0 | 0 | true");
     }
@@ -418,13 +418,13 @@ class SimulationsIT extends SimulationIntegrationTest {
                 .containsExactly(
                         "Completed | 20 | 20 | true",
                         "Unexpected errors | 0 | 0 | true",
-                        "Overlapping requests | At least 2 | %s | true"
+                        "Requests in flight at once | At least 2 | %s | true"
                                 .formatted(run.path("actual").path("peakConcurrency")),
                         "Wallet A balance | 100000 | 100000 | true",
                         "Wallet B balance | 100000 | 100000 | true",
                         "Total funds | 200000 | 200000 | true",
                         "Ledger entries | 40 | 40 | true",
-                        "Mismatched answers | 0 | 0 | true",
+                        "Answers that differ from the ledger | 0 | 0 | true",
                         "Ledger | Balanced | Balanced | true",
                         "Negative balances | 0 | 0 | true");
         assertThat(run.path("drift").isNull()).isTrue();
@@ -439,7 +439,7 @@ class SimulationsIT extends SimulationIntegrationTest {
                         {"walletName": "Wallet A", "injected": 7000, "detected": true, "reportedDifference": 7000,
                          "revertedAfterwards": true}
                         """));
-        assertThat(checksOf(run)).last().isEqualTo("Drift detected | 7000 | 7000 | true");
+        assertThat(checksOf(run)).last().isEqualTo("Tampering detected | 7000 | 7000 | true");
         assertBalance(source(run), 100_000);
     }
 
@@ -460,7 +460,7 @@ class SimulationsIT extends SimulationIntegrationTest {
                         "Unexpected errors | 0 | true",
                         "Total funds | 200000 | true",
                         "Ledger entries | %d | true".formatted(2 * countOf(run, "completed")),
-                        "Mismatched answers | 0 | true",
+                        "Answers that differ from the ledger | 0 | true",
                         "Ledger | Balanced | true",
                         "Negative balances | 0 | true");
         assertThat(transfersInLedger(run)).containsExactly(countOf(run, "completed"), countOf(run, "declined"));

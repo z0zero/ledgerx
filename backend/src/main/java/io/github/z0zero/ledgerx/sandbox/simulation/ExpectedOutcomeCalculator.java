@@ -13,8 +13,11 @@ import java.util.Map;
 final class ExpectedOutcomeCalculator {
 
     private static final String STARTING_BALANCE = "Based on the starting balance.";
+    private static final String SHARED_KEY = "Based on the starting balance and the shared key.";
+    private static final String CRASH = "Based on the starting balance and the simulated crash.";
     private static final String OWNERSHIP = "Based on who owns the wallet.";
     private static final String ORDER_OF_EXECUTION = "Depends on the order in which the transfers run.";
+    private static final String DETECTION = " Reconciliation has to detect the simulated tampering.";
 
     private ExpectedOutcomeCalculator() {}
 
@@ -33,26 +36,33 @@ final class ExpectedOutcomeCalculator {
                 };
             case FAILED_TRANSACTION -> crash(balance, amount, requestCount - 1);
             case UNAUTHORIZED_ACCESS -> determined(OWNERSHIP, Map.of(BLOCKED, requestCount), balance, 0);
-            case LEDGER_RECONCILIATION -> transfersInBothDirections(balance, amount, requestCount);
+            case LEDGER_RECONCILIATION -> {
+                ExpectedOutcome transfers = transfersInBothDirections(balance, amount, requestCount);
+                yield config.falsifiesABalance() ? transfers.andThen(DETECTION) : transfers;
+            }
         };
     }
 
     private static ExpectedOutcome independentTransfers(long balance, long amount, int count) {
         int completed = (int) Math.min(count, balance / amount);
-        return transferred(Map.of(COMPLETED, completed, DECLINED, count - completed), balance, completed * amount);
+        return transferred(
+                STARTING_BALANCE,
+                Map.of(COMPLETED, completed, DECLINED, count - completed),
+                balance,
+                completed * amount);
     }
 
     private static ExpectedOutcome firstTransferOnly(long balance, long amount, Outcome others, int count) {
         return balance >= amount
-                ? transferred(Map.of(COMPLETED, 1, others, count), balance, amount)
-                : transferred(Map.of(DECLINED, 1, others, count), balance, 0);
+                ? transferred(SHARED_KEY, Map.of(COMPLETED, 1, others, count), balance, amount)
+                : transferred(SHARED_KEY, Map.of(DECLINED, 1, others, count), balance, 0);
     }
 
     /** Without enough money the transfer is declined before it reaches the crash, and the retry only repeats that answer. */
     private static ExpectedOutcome crash(long balance, long amount, int retries) {
         return balance >= amount
-                ? transferred(Map.of(ROLLED_BACK, 1, COMPLETED, retries), balance, retries * amount)
-                : transferred(Map.of(DECLINED, 1, REPLAYED, retries), balance, 0);
+                ? transferred(CRASH, Map.of(ROLLED_BACK, 1, COMPLETED, retries), balance, retries * amount)
+                : transferred(STARTING_BALANCE, Map.of(DECLINED, 1, REPLAYED, retries), balance, 0);
     }
 
     /**
@@ -72,8 +82,8 @@ final class ExpectedOutcomeCalculator {
         return new ExpectedOutcome(false, ORDER_OF_EXECUTION, null, null);
     }
 
-    private static ExpectedOutcome transferred(Map<Outcome, Integer> counts, long balance, long total) {
-        return determined(STARTING_BALANCE, counts, balance - total, total);
+    private static ExpectedOutcome transferred(String basis, Map<Outcome, Integer> counts, long balance, long total) {
+        return determined(basis, counts, balance - total, total);
     }
 
     private static ExpectedOutcome determined(
