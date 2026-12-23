@@ -156,27 +156,36 @@ test("the keys scroll the answer to a transfer and not the page next to it", asy
   await page.setViewportSize({ width: 1366, height: 560 });
   await visit(page, "/wallets");
   const transfer = await sendTransfer(page, "25000");
-  const answer = transfer.getByRole("heading", { name: "Transfer completed" });
-  await expect(answer).toBeFocused();
+  await expect(transfer.getByRole("heading", { name: "Transfer completed" })).toBeFocused();
   const scrolled = () =>
-    answer.evaluate((heading) =>
+    transfer.evaluate((panel) =>
       Array.from(document.querySelectorAll("*"))
         .filter(({ scrollTop }) => scrollTop > 0)
-        .map((box) => (box.contains(heading) ? "panel" : "page")),
+        .map((box) => (panel.contains(box) ? "panel" : "page")),
     );
+  /** Browsers ignore a key that comes while the smooth scrolling of the last one ends. */
+  async function scrollWith(key: string) {
+    const atRest = page.evaluate(async () => {
+      await new Promise((resolve) => {
+        document.addEventListener("scrollend", resolve, { capture: true, once: true });
+      });
+    });
+    await page.keyboard.press(key);
+    await atRest;
+  }
 
   // From the buttons below, there is a way back.
   await page.keyboard.press("Tab");
   await expect(transfer.getByRole("link", { name: "View in ledger" })).toBeFocused();
   await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("End");
-  await expect.poll(scrolled).toEqual(["panel"]);
-  await page.keyboard.press("Home");
-  await expect.poll(scrolled).toEqual([]);
+  await scrollWith("End");
+  expect(await scrolled()).toEqual(["panel"]);
+  await scrollWith("Home");
+  expect(await scrolled()).toEqual([]);
 
   await transfer.getByText("Rp25.000").first().click();
-  await page.keyboard.press("End");
-  await expect.poll(scrolled).toEqual(["panel"]);
+  await scrollWith("End");
+  expect(await scrolled()).toEqual(["panel"]);
 });
 
 test("a wallet name can be used only once", async ({ page }) => {
