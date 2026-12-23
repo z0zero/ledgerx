@@ -5,7 +5,7 @@ import { SidePanel } from "@/components/side-panel";
 import { TransferFlow } from "@/components/transfer-flow/transfer-flow";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormFooter } from "@/features/wallets/form-footer";
-import { Outcome, OutcomeFooter } from "@/features/wallets/outcome";
+import { Outcome, OutcomeFooter, ReplayNote } from "@/features/wallets/outcome";
 import { usePaymentForm } from "@/features/wallets/use-payment-form";
 import { newTransfer, parseTransfer, withSource } from "@/features/wallets/wallet-forms";
 import type { TransferResult, useTransfer } from "@/lib/api/mutations";
@@ -159,6 +159,7 @@ function TransferOutcome({ result }: { result: TransferResult }) {
   if (result.status === "POSTED") {
     return (
       <Outcome tone="success" title="Transfer completed">
+        {result.isReplay && <ReplayNote />}
         <div className="mt-8">
           <CompletedFlow transaction={result.transaction} />
         </div>

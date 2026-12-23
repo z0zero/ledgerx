@@ -171,9 +171,17 @@ describe("a transfer", () => {
     await expect(mount(useTransfer)({ ...TRANSFER, note: "Rent" })).resolves.toEqual({
       status: "POSTED",
       transaction,
+      isReplay: false,
     });
 
     await expect(server.requests[0]?.json()).resolves.toEqual({ ...TRANSFER, note: "Rent" });
+  });
+
+  it("is recognized when an earlier attempt had already been posted", async () => {
+    const answer = json({ id: "t1" }, { status: 201, headers: { "Idempotency-Replayed": "true" } });
+    scriptFetch({ "POST /api/v1/transfers": answer });
+
+    await expect(mount(useTransfer)(TRANSFER)).resolves.toMatchObject({ status: "POSTED", isReplay: true });
   });
 
   it("is declined, which is a result and not an error", async () => {

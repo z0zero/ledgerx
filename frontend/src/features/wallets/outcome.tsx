@@ -26,6 +26,15 @@ export function Outcome({ tone, title, children }: OutcomeProps) {
   );
 }
 
+/** Without it, somebody who means to pay the same amount a second time would believe that it has happened. */
+export function ReplayNote() {
+  return (
+    <p className="mt-4 text-subtitle text-muted-foreground">
+      An earlier attempt had already gone through, so the money moved only once.
+    </p>
+  );
+}
+
 interface OutcomeFooterProps {
   transactionId: Uuid;
   /** What the button says that goes on from here. */

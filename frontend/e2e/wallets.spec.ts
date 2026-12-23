@@ -76,6 +76,7 @@ test("a transfer whose answer got lost can be sent again, and the money moves on
   await transfer.getByRole("button", { name: "Try again" }).click();
 
   await expect(transfer.getByText("Transfer completed")).toBeVisible();
+  await expect(transfer.getByText("the money moved only once")).toBeVisible();
   await transfer.getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("link", { name: /Wallet A/ })).toContainText("Rp75.000");
   await expect(page.getByRole("link", { name: /Wallet B/ })).toContainText("Rp25.000");

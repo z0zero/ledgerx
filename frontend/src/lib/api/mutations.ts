@@ -29,9 +29,17 @@ export interface Transfer {
   note?: string;
 }
 
+/** The money has moved. */
+export interface PostedPayment {
+  status: "POSTED";
+  transaction: Transaction;
+  /** An earlier attempt had already moved it, and its answer got lost. */
+  isReplay: boolean;
+}
+
 /** A declined transfer is an answer, not an error: the ledger records it. */
 export type TransferResult =
-  | { status: "POSTED"; transaction: Transaction }
+  | PostedPayment
   | { status: "DECLINED"; transactionId: Uuid; requested: Rupiah; available: Rupiah; detail: string };
 
 /** Every query key begins with nothing. */
@@ -51,9 +59,9 @@ export function useTopUp() {
   const queryClient = useQueryClient();
   const [submit] = useState(createSubmitter);
   return useMutation({
-    mutationFn: ({ walletId, amount }: TopUp): Promise<Transaction> =>
+    mutationFn: ({ walletId, amount }: TopUp) =>
       submit({ walletId, amount }, (key) =>
-        read(
+        readPayment(
           api.POST("/api/v1/wallets/{id}/top-ups", {
             params: { path: { id: walletId }, header: { "Idempotency-Key": key } },
             body: { amount },
@@ -81,13 +89,12 @@ export function useTransfer() {
 
 async function sendTransfer(transfer: Transfer, idempotencyKey: string): Promise<TransferResult> {
   try {
-    const transaction = await read(
+    return await readPayment(
       api.POST("/api/v1/transfers", {
         params: { header: { "Idempotency-Key": idempotencyKey } },
         body: transfer,
       }),
     );
-    return { status: "POSTED", transaction };
   } catch (error) {
     if (error instanceof ApiError && error.problem.code === "INSUFFICIENT_FUNDS") {
       const { transactionId, requested, available, detail } = error.problem;
@@ -97,6 +104,18 @@ async function sendTransfer(transfer: Transfer, idempotencyKey: string): Promise
     }
     throw error;
   }
+}
+
+async function readPayment(
+  call: Promise<{ data?: Transaction; response: Response }>,
+): Promise<PostedPayment> {
+  const transaction = await read(call);
+  const { response } = await call;
+  return {
+    status: "POSTED",
+    transaction,
+    isReplay: response.headers.get("Idempotency-Replayed") === "true",
+  };
 }
 
 export function useRunSimulation() {

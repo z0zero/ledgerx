@@ -3,11 +3,11 @@ import { MoneyField } from "@/components/form-field";
 import { SidePanel } from "@/components/side-panel";
 import { Button } from "@/components/ui/button";
 import { FormFooter } from "@/features/wallets/form-footer";
-import { Outcome, OutcomeFooter } from "@/features/wallets/outcome";
+import { Outcome, OutcomeFooter, ReplayNote } from "@/features/wallets/outcome";
 import { usePaymentForm } from "@/features/wallets/use-payment-form";
 import { parseTopUp, type TopUpDraft } from "@/features/wallets/wallet-forms";
-import type { useTopUp } from "@/lib/api/mutations";
-import type { Transaction, Wallet } from "@/lib/api/types";
+import type { PostedPayment, useTopUp } from "@/lib/api/mutations";
+import type { Wallet } from "@/lib/api/types";
 import { formatRupiah, formatSignedRupiah } from "@/lib/format";
 
 const EMPTY: TopUpDraft = { amount: null };
@@ -34,9 +34,9 @@ export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
         title="Add funds"
         subtitle={wallet.name}
         onClose={onClose}
-        footer={<OutcomeFooter transactionId={topUp.data.id} action="Done" onAction={onClose} />}
+        footer={<OutcomeFooter transactionId={topUp.data.transaction.id} action="Done" onAction={onClose} />}
       >
-        <FundsAdded transaction={topUp.data} />
+        <FundsAdded {...topUp.data} />
       </SidePanel>
     );
   }
@@ -75,10 +75,11 @@ export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
   );
 }
 
-function FundsAdded({ transaction }: { transaction: Transaction }) {
+function FundsAdded({ transaction, isReplay }: PostedPayment) {
   const wallet = transaction.entries.find(({ account }) => account.kind === "WALLET");
   return (
     <Outcome tone="success" title="Funds added">
+      {isReplay && <ReplayNote />}
       <div className="mt-6">
         <DetailList>
           <DetailRow label="Added">

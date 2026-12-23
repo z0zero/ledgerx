@@ -325,6 +325,7 @@ describe("a transfer", () => {
     await press("Try again");
 
     expect(await screen.findByText("Transfer completed")).toBeVisible();
+    expect(screen.queryByText(/earlier attempt/)).not.toBeInTheDocument();
     const [first, repeated] = server.callsOf(TRANSFER);
     expect(await repeated?.text()).toBe(await first?.text());
     expect(keysOf(server.callsOf(TRANSFER))[1]).toBe(keysOf(server.callsOf(TRANSFER))[0]);
@@ -356,7 +357,11 @@ describe("a transfer", () => {
 
   it("keeps its key until the outcome is known, even if the panel was closed", async () => {
     const { server } = await visit("/wallets", {
-      [TRANSFER]: [noConnection(), noConnection(), json(posted, { status: 201 })],
+      [TRANSFER]: [
+        noConnection(),
+        noConnection(),
+        json(posted, { status: 201, headers: { "Idempotency-Replayed": "true" } }),
+      ],
     });
     await fillIn("25000");
     await send();
@@ -369,6 +374,8 @@ describe("a transfer", () => {
     await send();
 
     expect(await screen.findByText("Transfer completed")).toBeVisible();
+    // Somebody may have meant this one as a second transfer.
+    expect(screen.getByText(/^An earlier attempt had already gone through/)).toBeVisible();
     const [first, ...repeated] = keysOf(server.callsOf(TRANSFER));
     expect(first).toBeTruthy();
     expect(repeated).toEqual([first, first]);
