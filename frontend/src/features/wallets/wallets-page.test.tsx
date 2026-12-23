@@ -37,6 +37,7 @@ const walletA: Wallet = {
   createdAt: "2026-01-01T08:00:00Z",
 };
 const walletB: Wallet = { ...walletA, id: "b", name: "Wallet B", balance: 0 };
+const walletC: Wallet = { ...walletB, id: "c", name: "Wallet C" };
 
 const topUp: WalletTransaction = {
   transactionId: "t1",
@@ -451,7 +452,7 @@ describe("a transfer", () => {
 
   it("to a wallet that is gone can be sent to another one", async () => {
     const { server } = await visit("/wallets", {
-      [WALLETS]: [listOf(walletA, walletB), listOf(walletA, { ...walletB, id: "c", name: "Wallet C" })],
+      [WALLETS]: [listOf(walletA, walletB), listOf(walletA, walletC)],
       [TRANSFER]: [problem(404, "WALLET_NOT_FOUND"), json(posted, { status: 201 })],
     });
     await fillIn("25000");
@@ -470,21 +471,26 @@ describe("a transfer", () => {
     await expect(server.callsOf(TRANSFER)[1]?.json()).resolves.toMatchObject({ destinationWalletId: "c" });
   });
 
-  it("without an answer is repeated as it was, even if a wallet is gone in the meantime", async () => {
-    const { server } = await visit("/wallets", {
-      [WALLETS]: [listOf(walletA, walletB), listOf(walletA, { ...walletB, id: "c", name: "Wallet C" })],
+  it.each([
+    ["its destination", "/wallets", "To", [walletA, walletC]],
+    ["the wallet in the address", "/wallets?wallet=a", "From", [walletC, walletB]],
+  ])("without an answer is repeated as it was, even if %s is gone", async (_, address, label, left) => {
+    const { server } = await visit(address, {
+      [WALLETS]: [listOf(walletA, walletB), listOf(...left)],
+      "GET /api/v1/wallets/c/transactions": historyOf(),
       [TRANSFER]: [noConnection(), problem(404, "WALLET_NOT_FOUND")],
     });
     await fillIn("25000");
     await send();
-    const destination = screen.getByRole("combobox", { name: "To" });
-    await waitFor(() => expect(destination).toHaveTextContent("Choose a wallet"));
-    expect(destination).toBeDisabled();
+    const field = () => screen.getByRole("combobox", { name: label });
+    await waitFor(() => expect(field()).toHaveTextContent("Choose a wallet"));
+    expect(field()).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-    await waitFor(() => expect(destination).toBeEnabled());
-    expect(destination).toHaveAccessibleDescription("Choose a wallet.");
+    await waitFor(() => expect(field()).toBeEnabled());
+    expect(field()).toHaveAccessibleDescription("Choose a wallet.");
+    expect(amount()).toHaveValue("25.000");
     const attempts = server.callsOf(TRANSFER);
     const [body, sameBody] = await Promise.all(attempts.map((request) => request.text()));
     const [key, sameKey] = keysOf(attempts);

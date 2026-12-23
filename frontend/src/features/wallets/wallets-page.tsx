@@ -50,6 +50,8 @@ function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: Worksp
   const [params] = useSearchParams();
   const view = readView(params);
   const selected = view.walletId ? wallets.find(({ id }) => id === view.walletId) : wallets[0];
+  // When the selected wallet is gone, a transfer that has already begun stays on the screen.
+  const source = selected ?? wallets[0];
   const historyStart = useVisibleHistory(selected?.id);
 
   const [panel, setPanel] = useState<OpenPanel | null>(null);
@@ -154,8 +156,8 @@ function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: Worksp
           }}
         />
       )}
-      {panel?.kind === "transfer" && selected && (
-        <TransferPanel wallets={wallets} source={selected} transfer={transfer} onClose={close} />
+      {panel?.kind === "transfer" && source && (
+        <TransferPanel wallets={wallets} source={source} transfer={transfer} onClose={close} />
       )}
       {funded && <AddFundsPanel key={funded.id} wallet={funded} topUp={topUp} onClose={close} />}
       {panel?.kind === "add-funds" && !funded && <Unavailable what="wallet" to={{ search: "" }} />}
