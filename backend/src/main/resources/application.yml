@@ -14,6 +14,8 @@ spring:
       data-source-properties:
         # No transaction may wait for a lock, run, or sit idle long enough to block others noticeably.
         options: -c lock_timeout=5000 -c statement_timeout=15000 -c idle_in_transaction_session_timeout=15000
+        # In seconds. If the database is still silent after it should have given up, it is not there any more.
+        socketTimeout: 20
         # The detail of an error quotes stored values, such as an email address that is already taken. Keep it out of the log.
         logServerErrorDetail: false
   flyway:

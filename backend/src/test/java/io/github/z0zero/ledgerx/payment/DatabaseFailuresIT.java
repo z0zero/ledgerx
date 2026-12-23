@@ -6,6 +6,7 @@ import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import io.github.z0zero.ledgerx.testsupport.ApiUser;
 import io.github.z0zero.ledgerx.testsupport.Concurrently;
 import io.github.z0zero.ledgerx.testsupport.IntegrationTest;
+import java.sql.Connection;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
@@ -22,6 +24,9 @@ class DatabaseFailuresIT extends IntegrationTest {
 
     @Autowired
     TransactionTemplate inTransaction;
+
+    @Autowired
+    JdbcTemplate connections;
 
     /**
      * The same PostgreSQL condition surfaces as different exceptions: the account lock is taken through JPA, the claim through
@@ -87,6 +92,18 @@ class DatabaseFailuresIT extends IntegrationTest {
         assertThat(user.transfer(source, destination, 1_000, "interrupted").getStatusCode())
                 .isEqualTo(HttpStatus.CREATED);
         assertThat(user.balanceOf(destination)).isEqualTo(1_000);
+    }
+
+    /** Nobody closes the connections of a machine that has disappeared. Waiting for it would occupy the whole pool. */
+    @Test
+    void doesNotWaitForeverForASilentDatabase() {
+        long longestStatement = jdbc.sql("select setting::bigint from pg_settings where name = 'statement_timeout'")
+                .query(Long.class)
+                .single();
+
+        int longestSilence = connections.execute(Connection::getNetworkTimeout);
+
+        assertThat((long) longestSilence).isBetween(longestStatement + 1, 2 * longestStatement);
     }
 
     private static void assertRetryable(ResponseEntity<JsonNode> response, String reason) {
