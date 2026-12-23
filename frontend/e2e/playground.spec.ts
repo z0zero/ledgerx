@@ -35,6 +35,16 @@ test("50 competing transfers: the prediction and the result agree", async ({ pag
   await expect(page.getByRole("heading", { name: "Double spending prevented" })).toBeVisible();
 });
 
+test("a double click starts one run and shows its result", async ({ page }) => {
+  await visit(page, "/playground");
+  // Once the page has settled, the second click follows the first within a few milliseconds.
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Run simulation" }).dblclick();
+
+  await expect(page.getByRole("heading", { name: "Double spending prevented" })).toBeVisible();
+  await expect(page.getByText("Simulation in progress")).toBeHidden();
+});
+
 test("going back while a result is replayed shows the final balances of the earlier run", async ({
   page,
 }) => {

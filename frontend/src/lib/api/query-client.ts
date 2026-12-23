@@ -1,8 +1,12 @@
-import { QueryClient, type QueryState } from "@tanstack/react-query";
+import { notifyManager, QueryClient, type QueryState } from "@tanstack/react-query";
 import { ApiError, hasTimedOut, retryDelay } from "@/lib/api/client";
 
 const MAX_RETRIES = 2;
 const OUTDATED_INTERVAL = 5_000;
+
+// The page shows that a request is on its way before the next click arrives. The default is a timer, and the second click of a
+// double click can be faster than that.
+notifyManager.setScheduler(queueMicrotask);
 
 /**
  * The same request gets the same answer again when the server refused it (4xx), so only other failures are repeated. After a
