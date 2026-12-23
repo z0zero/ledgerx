@@ -132,9 +132,14 @@ describe("headlineOf", () => {
 describe("declineNote", () => {
   const declined: RequestSpec = { ...request, outcome: "DECLINED" };
 
-  it("tells how many transfers were declined, and why", () => {
+  it("tells why transfers were declined", () => {
     const run = runOf({ scenario: "CONCURRENT_TRANSFERS", requests: [request, declined, declined] });
-    expect(declineNote(run)).toBe("2 declined: insufficient funds.");
+    expect(declineNote(run)).toBe("The balance covered only 1 of 3.");
+  });
+
+  it("does not explain a result that contradicts the prediction", () => {
+    const run = runOf({ scenario: "CONCURRENT_TRANSFERS", status: "FAILED", requests: [declined, declined] });
+    expect(declineNote(run)).toBeUndefined();
   });
 
   it("has nothing to say when every transfer went through", () => {

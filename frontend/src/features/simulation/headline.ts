@@ -85,11 +85,14 @@ function driftNote(drift: SimulationRun["drift"]) {
   return `${change} ${cleanup}. Reconciliation reported ${report}.`;
 }
 
-/** `1 declined: insufficient funds.` For a card that is not followed by a list of the requests and their reasons. */
-export function declineNote({ requests }: SimulationRun) {
-  const declined = requests.filter(({ outcome }) => outcome === "DECLINED");
-  const [reason, ...others] = new Set(declined.map((request) => request.reason));
-  return reason && others.length === 0
-    ? `${formatCount(declined.length)} declined: ${reason.toLowerCase()}.`
-    : undefined;
+/**
+ * `The balance covered only 1 of 2.` For a card that is not followed by a list of the requests and their reasons. It draws no
+ * conclusion from a result that contradicts the prediction.
+ */
+export function declineNote(run: SimulationRun) {
+  const { completed = 0, declined = 0 } = run.actual?.counts ?? {};
+  if (declined === 0 || headlineOf(run).tone !== "success") {
+    return undefined;
+  }
+  return `The balance covered only ${formatCount(completed)} of ${formatCount(completed + declined)}.`;
 }
