@@ -158,7 +158,7 @@ function TransferOutcome({ result }: { result: TransferResult }) {
   if (result.status === "POSTED") {
     return (
       <Outcome tone="success" title="Transfer completed">
-        {result.isReplay && <ReplayNote />}
+        {result.isReplay && <ReplayNote>The balances below are from that moment.</ReplayNote>}
         <div className="mt-8">
           <CompletedFlow transaction={result.transaction} />
         </div>

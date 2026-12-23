@@ -85,7 +85,10 @@ function FundsAdded({ transaction, isReplay }: PostedPayment) {
           <DetailRow label="Added">
             <span className="text-success">{formatSignedRupiah(transaction.amount, "IN")}</span>
           </DetailRow>
-          {wallet && <DetailRow label="New balance">{formatRupiah(wallet.balanceAfter)}</DetailRow>}
+          {/* The balance after an earlier attempt is not new any more. */}
+          {wallet && !isReplay && (
+            <DetailRow label="New balance">{formatRupiah(wallet.balanceAfter)}</DetailRow>
+          )}
         </DetailList>
       </div>
     </Outcome>

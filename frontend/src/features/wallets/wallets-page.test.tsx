@@ -1,8 +1,10 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider, type RouterNavigateOptions } from "react-router";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Toaster } from "@/components/ui/sonner";
 import { Component } from "@/features/wallets/wallets-page";
 import { createQueryClient } from "@/lib/api/query-client";
 import type {
@@ -60,6 +62,7 @@ const declined: WalletTransaction = {
 
 const accountA = { id: "a", name: "Wallet A", kind: "WALLET" } as const;
 const accountB = { id: "b", name: "Wallet B", kind: "WALLET" } as const;
+const funding = { id: "f", name: "Virtual funding", kind: "FUNDING_SOURCE" } as const;
 const posted: Transaction = {
   id: "t3",
   type: "TRANSFER",
@@ -87,6 +90,35 @@ const posted: Transaction = {
     { id: 2, account: accountB, direction: "CREDIT", amount: 25_000, balanceBefore: 0, balanceAfter: 25_000 },
   ],
 };
+
+const funded: Transaction = {
+  ...posted,
+  id: "t4",
+  type: "TOP_UP",
+  amount: 50_000,
+  debitAccount: funding,
+  creditAccount: accountA,
+  entries: [
+    {
+      id: 3,
+      account: funding,
+      direction: "DEBIT",
+      amount: 50_000,
+      balanceBefore: 100_000,
+      balanceAfter: 150_000,
+    },
+    {
+      id: 4,
+      account: accountA,
+      direction: "CREDIT",
+      amount: 50_000,
+      balanceBefore: 100_000,
+      balanceAfter: 150_000,
+    },
+  ],
+};
+
+const REPLAYED = { status: 201, headers: { "Idempotency-Replayed": "true" } };
 
 const overdraft = problem(422, "INSUFFICIENT_FUNDS", {
   detail: "Only Rp100.000 was available for this Rp100.001 transfer.",
@@ -134,6 +166,7 @@ async function visit(address: string, script: Record<string, Reply | Reply[]> = 
   const { container } = render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
+      <Toaster />
     </QueryClientProvider>,
   );
   await waitFor(() => expect(container.querySelector("[aria-busy=true]")).toBeNull());
@@ -155,7 +188,11 @@ beforeEach(() => {
   stubMediaQueries();
 });
 
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+  toast.dismiss();
+});
 
 describe("the address", () => {
   it("stays plain while the first wallet stands in for a choice", async () => {
@@ -287,6 +324,24 @@ it("shows the wallets that are left when the one to be funded is gone", async ()
 
   await waitFor(() => expect(history("Wallet B")).toBeVisible());
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(await screen.findByText("This wallet is not available")).toBeVisible();
+});
+
+it("shows no old balance as the new one when an earlier attempt had already added the funds", async () => {
+  await visit("/wallets", {
+    [TOP_UP_A]: [json(funded, { status: 201 }), noConnection(), json(funded, REPLAYED)],
+  });
+  await press("Add funds to Wallet A");
+  await userEvent.type(amount(), "50000{Enter}");
+  expect(await screen.findByText("New balance")).toBeVisible();
+  await press("Done");
+
+  await press("Add funds to Wallet A");
+  await userEvent.type(amount(), "50000{Enter}");
+  await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByText(/^An earlier attempt had already gone through/)).toBeVisible();
+  expect(screen.queryByText("New balance")).not.toBeInTheDocument();
 });
 
 it("leads a new user to a first wallet and then to its funds", async () => {
@@ -403,11 +458,7 @@ describe("a transfer", () => {
 
   it("keeps its key until the outcome is known, even if the panel was closed", async () => {
     const { server } = await visit("/wallets", {
-      [TRANSFER]: [
-        noConnection(),
-        noConnection(),
-        json(posted, { status: 201, headers: { "Idempotency-Replayed": "true" } }),
-      ],
+      [TRANSFER]: [noConnection(), noConnection(), json(posted, REPLAYED)],
     });
     await fillIn("25000");
     await send();
@@ -420,8 +471,10 @@ describe("a transfer", () => {
     await send();
 
     expect(await screen.findByText("Transfer completed")).toBeVisible();
-    // Somebody may have meant this one as a second transfer.
-    expect(screen.getByText(/^An earlier attempt had already gone through/)).toBeVisible();
+    // Somebody may have meant this one as a second transfer, and may have moved other money since then.
+    expect(screen.getByText(/^An earlier attempt had already gone through/)).toHaveTextContent(
+      "The balances below are from that moment.",
+    );
     const [first, ...repeated] = keysOf(server.callsOf(TRANSFER));
     expect(first).toBeTruthy();
     expect(repeated).toEqual([first, first]);

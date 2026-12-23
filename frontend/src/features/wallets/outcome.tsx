@@ -27,10 +27,10 @@ export function Outcome({ tone, title, children }: OutcomeProps) {
 }
 
 /** Without it, somebody who means to pay the same amount a second time would believe that it has happened. */
-export function ReplayNote() {
+export function ReplayNote({ children }: { children?: string }) {
   return (
     <p className="mt-4 text-subtitle text-muted-foreground">
-      An earlier attempt had already gone through, so the money moved only once.
+      An earlier attempt had already gone through, so the money moved only once. {children}
     </p>
   );
 }
