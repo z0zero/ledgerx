@@ -110,8 +110,11 @@ contains `totalItems`. The newest item comes first. If something new arrives whi
 the next page repeats what you have already seen.
 
 **Request ids.** Every answer has an `X-Request-Id`. The same id is in the log and in the ledger transaction that the
-request created, and the ledger can be searched for it. The only exceptions are requests that are not valid HTTP, which
-the web server turns away before LedgerX sees them.
+request created, and the ledger can be searched for it. Exceptions are answers that do not come from LedgerX but from
+the web server around it. They have no id and are HTML documents:
+
+- 400, 414 and 501 for requests that are not valid HTTP or have an address of more than 8 KB.
+- 413, 502 and 504 on port 3000 for bodies of more than 64 KB, and while the backend is down or does not answer.
 
 **Other people's data.** A wallet, transaction or simulation that belongs to somebody else answers 404, exactly like one
 that does not exist.
