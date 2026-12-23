@@ -209,6 +209,17 @@
     outline-offset: 2px;
   }
 
+  /* The one of the browser is a bold cross in a color of its own. This is the one of all other buttons that clear something. */
+  ::-webkit-search-cancel-button {
+    appearance: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    background-color: var(--muted-foreground);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    cursor: pointer;
+  }
+
   ::selection {
     background-color: color-mix(in srgb, var(--primary) 55%, transparent);
     color: var(--foreground);
@@ -235,6 +246,11 @@
   @media (width >= 75rem) {
     .shell:has(> [data-dock] > *) {
       --docked: 1;
+    }
+
+    /* The panel goes on under the scrollbar and in the room that is kept for it. */
+    html:has(.shell > [data-dock] > *) {
+      background-color: var(--panel);
     }
 
     /* Everything but the panel gets smaller. */

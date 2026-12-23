@@ -103,7 +103,7 @@ function JournalGroup({ transaction, isOpen, link }: JournalGroupProps) {
           <Link
             {...link}
             aria-current={isOpen || undefined}
-            className="font-medium outline-indigo after:absolute after:inset-0 after:-outline-offset-2 focus-visible:outline-none focus-visible:after:outline-2"
+            className="truncate font-medium outline-indigo after:absolute after:inset-0 after:-outline-offset-2 focus-visible:outline-none focus-visible:after:outline-2"
           >
             {transactionName(type)}
           </Link>
