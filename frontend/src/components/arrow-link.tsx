@@ -19,7 +19,7 @@ export function ArrowLink({ to, href, className, children }: ArrowLinkProps) {
   const arrow = (
     <ArrowUpRight
       aria-hidden
-      className="size-6.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+      className="size-6.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
     />
   );
   if (to === undefined) {

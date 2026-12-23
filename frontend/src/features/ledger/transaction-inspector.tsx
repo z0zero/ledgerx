@@ -12,7 +12,7 @@ import { Unavailable } from "@/components/unavailable";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { everything, searchOf, type LedgerView } from "@/features/ledger/ledger-view";
-import { TransactionStatusLabel } from "@/features/ledger/transaction-status";
+import { TransactionOutcome } from "@/features/ledger/transaction-status";
 import { sidesOf, transactionName } from "@/features/ledger/transactions";
 import { describeError, hasCode } from "@/lib/api/client";
 import { transactionQuery } from "@/lib/api/queries";
@@ -89,9 +89,9 @@ function Summary({ transaction }: { transaction: Transaction }) {
   const isPosted = status === "POSTED";
   return (
     <>
-      <TransactionStatusLabel status={status} size="md" />
+      <TransactionOutcome status={status} />
       {isPosted ? (
-        <p className="mt-3 text-kpi font-semibold tabular-nums">{formatRupiah(amount)}</p>
+        <p className="mt-2.5 text-kpi font-semibold tabular-nums">{formatRupiah(amount)}</p>
       ) : (
         <Refusal transaction={transaction} />
       )}
@@ -113,7 +113,10 @@ function Summary({ transaction }: { transaction: Transaction }) {
           <DetailRow label="Time">{formatTimestamp(createdAt)}</DetailRow>
           {origin && correlationId && (
             <DetailRow label="Origin">
-              <ArrowLink to={`/playground?run=${correlationId}`} className="mr-0 text-label touch:-my-2">
+              <ArrowLink
+                to={`/playground?run=${correlationId}`}
+                className="mr-0 text-label whitespace-normal touch:-my-2"
+              >
                 {origin}
               </ArrowLink>
             </DetailRow>
@@ -138,9 +141,9 @@ const reasons: Record<DeclineReason, string> = { INSUFFICIENT_FUNDS: "Insufficie
 function Refusal({ transaction: { declineReason, amount, availableBalance } }: { transaction: Transaction }) {
   return (
     <>
-      {declineReason && <p className="mt-3 text-kpi font-semibold">{reasons[declineReason]}</p>}
+      {declineReason && <p className="mt-2.5 text-kpi font-semibold">{reasons[declineReason]}</p>}
       {availableBalance !== null && (
-        <p className="mt-1 text-subtitle text-muted-foreground">
+        <p className="mt-2 text-subtitle text-pretty">
           {`Only ${formatRupiah(availableBalance)} was available for this ${formatRupiah(amount)} transfer.`}
         </p>
       )}

@@ -49,6 +49,29 @@ export function StatusDisc({ tone, icon: Icon, size = "sm" }: StatusDiscProps) {
   );
 }
 
+interface OutcomeLabelProps {
+  tone: Tone;
+  icon: LucideIcon;
+  children: ReactNode;
+}
+
+/** The first thing to read in the summary of a request or a transaction. */
+export function OutcomeLabel({ tone, icon: Icon, children }: OutcomeLabelProps) {
+  return (
+    <p
+      className={cn(
+        "flex items-center gap-3.5 text-[calc(1.75rem*var(--ui-scale))]/none font-medium",
+        colors[tone],
+      )}
+    >
+      <span className="grid size-11 shrink-0 place-items-center rounded-full border-3 border-current">
+        <Icon aria-hidden className="size-7" strokeWidth={2.25} />
+      </span>
+      {children}
+    </p>
+  );
+}
+
 interface StatusLabelProps {
   tone: Tone;
   /** Without an icon the label gets a plain dot, for states that last, such as a connection. */

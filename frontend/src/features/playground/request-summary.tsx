@@ -2,38 +2,22 @@ import type { ReactNode } from "react";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { CopyButton } from "@/components/copy-button";
 import { DetailList, DetailRow } from "@/components/detail-list";
-import type { Tone } from "@/components/status";
+import { OutcomeLabel } from "@/components/status";
 import { movementOf } from "@/features/playground/movement";
 import { presentOutcome } from "@/features/simulation/outcomes";
 import type { SimulatedRequest } from "@/lib/api/types";
 import { formatCount, formatDuration, formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const colors: Record<Tone, string> = {
-  success: "text-success",
-  warning: "text-warning",
-  danger: "text-danger",
-  accent: "text-link",
-  neutral: "text-muted-foreground",
-};
-
 /** What happened to a request and why, first in words and then in numbers. */
 export function RequestSummary({ request }: { request: SimulatedRequest }) {
   const { outcome, reason, explanation, amount, available, transferred, entries } = request;
-  const { tone, icon: Icon, label } = presentOutcome(outcome);
+  const { tone, icon, label } = presentOutcome(outcome);
   return (
     <>
-      <p
-        className={cn(
-          "flex items-center gap-3.5 text-[calc(1.75rem*var(--ui-scale))]/none font-medium",
-          colors[tone],
-        )}
-      >
-        <span className="grid size-11 shrink-0 place-items-center rounded-full border-3 border-current">
-          <Icon aria-hidden className="size-7" strokeWidth={2.25} />
-        </span>
+      <OutcomeLabel tone={tone} icon={icon}>
         {label}
-      </p>
+      </OutcomeLabel>
       {reason && <p className="mt-2.5 text-kpi font-semibold text-balance">{reason}</p>}
       <p className="mt-2 text-subtitle text-pretty">{explanation}</p>
 
