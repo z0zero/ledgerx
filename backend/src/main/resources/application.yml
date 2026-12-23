@@ -27,8 +27,6 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
-    properties:
-      hibernate.jdbc.time_zone: UTC
   servlet:
     multipart:
       # Nothing accepts uploads, so nothing should try to read them.
@@ -50,12 +48,11 @@ spring:
           max-document-length: 1048576
 
 server:
-  port: 8080
-  shutdown: graceful
   tomcat:
     # How long a client may keep a thread waiting for the next part of its request.
     connection-timeout: 10s
 
+# Repeats the defaults, because everybody can reach these addresses.
 management:
   endpoints:
     web:
@@ -64,8 +61,6 @@ management:
   endpoint:
     health:
       show-details: never
-      probes:
-        enabled: true
 
 logging:
   pattern:
