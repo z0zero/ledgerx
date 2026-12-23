@@ -61,13 +61,13 @@ it("does not let a result look like the one of the run that is going on", async 
   open({ [START]: [json(result), reply] });
   await userEvent.click(await button("Run simulation"));
   expect(await heading("Double spending prevented")).toBeVisible();
-  expect(screen.getByText("1 transfer declined: insufficient funds.")).toBeVisible();
+  expect(screen.getByText("1 declined: insufficient funds.")).toBeVisible();
 
   await userEvent.click(await button("Run again"));
   expect(await heading("Simulation running")).toBeVisible();
   expect(screen.queryByText(/declined/)).not.toBeInTheDocument();
   expect(screen.queryByText("Rp20.000")).not.toBeInTheDocument();
-  expect(screen.queryByText("Ledger balanced")).not.toBeInTheDocument();
+  expect(screen.getByText("Ledger balanced")).not.toBeVisible();
 
   // Nothing was run, so the result is still the latest one.
   release();
@@ -77,6 +77,23 @@ it("does not let a result look like the one of the run that is going on", async 
     "href",
     `/playground?scenario=concurrent-transfers&run=${result.id}`,
   );
+});
+
+it("shows how a run went before it tells what that means", async () => {
+  stubMediaQueries();
+  open({ [START]: json(result) });
+  await userEvent.click(await button("Run simulation"));
+  expect(await heading("Simulation running")).toBeVisible();
+  expect(screen.getByText("Ledger balanced")).not.toBeVisible();
+
+  const conclusion = await screen.findByRole(
+    "heading",
+    { name: "Double spending prevented" },
+    { timeout: 3_000 },
+  );
+  expect(conclusion).toBeVisible();
+  expect(screen.getByText("Rp20.000")).toBeVisible();
+  expect(screen.getByText("Ledger balanced")).toBeVisible();
 });
 
 it("tries again when the plan could not be loaded", async () => {

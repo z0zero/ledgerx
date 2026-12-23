@@ -134,7 +134,7 @@ describe("declineNote", () => {
 
   it("tells how many transfers were declined, and why", () => {
     const run = runOf({ scenario: "CONCURRENT_TRANSFERS", requests: [request, declined, declined] });
-    expect(declineNote(run)).toBe("2 transfers declined: insufficient funds.");
+    expect(declineNote(run)).toBe("2 declined: insufficient funds.");
   });
 
   it("has nothing to say when every transfer went through", () => {

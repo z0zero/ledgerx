@@ -137,7 +137,12 @@ export function runOf(spec: RunSpec): SimulationRun {
           finalBalances: { ...ledger },
         }
       : null,
-    checks: isFinished ? [checkOf("COMPLETED", counts.completed, counts.completed)] : [],
+    checks: isFinished
+      ? [
+          checkOf("COMPLETED", counts.completed, counts.completed),
+          checkOf("LEDGER_BALANCED", "Balanced", "Balanced"),
+        ]
+      : [],
     requests: isFinished ? requests : [],
     drift: spec.drift ?? null,
   };

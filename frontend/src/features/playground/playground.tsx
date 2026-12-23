@@ -24,6 +24,7 @@ import {
 } from "@/features/simulation/configuration";
 import { isFinished } from "@/features/simulation/outcomes";
 import { playgroundPath, type PlaygroundAddress } from "@/features/simulation/playground-address";
+import { replayOf } from "@/features/simulation/replay";
 import { SimulationCard, type SimulationState } from "@/features/simulation/simulation-card";
 import { SimulationCardSkeleton } from "@/features/simulation/simulation-card-skeleton";
 import { useHasLasted } from "@/features/simulation/use-has-lasted";
@@ -71,12 +72,19 @@ export function Playground({ scenarios, scenario, run, runError, onReloadRun, se
   const [draft, setDraft] = useState<Draft>();
   /** `checked` after an attempt to run something invalid. From then on every change is checked at once. */
   const [panel, setPanel] = useState<"closed" | "open" | "checked">("closed");
+  const [previous, setPrevious] = useState<SimulationRun>();
   const [watchedRun, setWatchedRun] = useState<Uuid>();
+
+  const isNew = run !== undefined && run.id === simulation.data?.id && run.id !== watchedRun;
+  const replay = isNew ? replayOf(run) : undefined;
+  const isUnderway = simulation.isPending || replay !== undefined;
+  // The details would tell the end of the replay, so what was on the page before stays until it is over.
+  const detailed = replay ? previous : run;
+  const inspected = detailed?.requests.find(({ sequence }) => sequence === selected);
 
   const original = run?.config ?? scenario.defaults;
   const { values, valid } =
     !run && draft?.scenario === scenario.id ? draft : { values: original, valid: original };
-  const inspected = run?.requests.find(({ sequence }) => sequence === selected);
   const isConfiguring = panel !== "closed" && !inspected;
 
   const plan = usePlan(valid, scenario, isConfiguring);
@@ -121,6 +129,7 @@ export function Playground({ scenarios, scenario, run, runError, onReloadRun, se
 
   function start() {
     const startedAt = window.location.href;
+    setPrevious(run);
     setPanel("closed");
     simulation.mutate(simulationRequest(valid, scenario), {
       onSuccess: ({ id }) => {
@@ -139,11 +148,10 @@ export function Playground({ scenarios, scenario, run, runError, onReloadRun, se
 
   function currentState(): SimulationState | undefined {
     if (simulation.isPending && plan.preview) {
-      return { phase: "running", preview: plan.preview, isRepetition: run !== undefined };
+      return { phase: "running", preview: plan.preview, previous: run };
     }
     if (run) {
-      const isNew = simulation.data?.id === run.id && watchedRun !== run.id;
-      return { phase: "recorded", run, isNew, onWatched: () => setWatchedRun(run.id) };
+      return { phase: "recorded", run, replay, onWatched: () => setWatchedRun(run.id) };
     }
     return plan.preview && { phase: "planned", preview: plan.preview };
   }
@@ -156,8 +164,8 @@ export function Playground({ scenarios, scenario, run, runError, onReloadRun, se
         scenarios={scenarios}
         scenario={scenario}
         summary={plan.preview && configurationSummary(plan.preview)}
-        hasResult={run !== undefined}
-        isRunning={simulation.isPending || run?.status === "RUNNING"}
+        hasResult={detailed !== undefined}
+        isRunning={isUnderway || run?.status === "RUNNING"}
         isConfiguring={isConfiguring}
         isInspecting={inspected !== undefined}
         onChooseScenario={chooseScenario}
@@ -197,18 +205,11 @@ export function Playground({ scenarios, scenario, run, runError, onReloadRun, se
         )}
       </div>
 
-      {!failure && !run && plan.preview && <ExpectedOutcome preview={plan.preview} />}
-      {run && isFinished(run) && (
-        <div
-          inert={simulation.isPending}
-          className={cn(
-            "transition-opacity duration-150",
-            // Most runs are over sooner. Then nothing blinks.
-            simulation.isPending && "opacity-50 delay-200",
-          )}
-        >
-          <RequestDetails run={run} selected={inspected?.sequence} onSelect={inspect} />
-          <ExpectedVersusActual run={run} />
+      {!failure && !detailed && plan.preview && <ExpectedOutcome preview={plan.preview} />}
+      {detailed && isFinished(detailed) && (
+        <div inert={isUnderway} className={cn("transition-opacity duration-150", isUnderway && "opacity-50")}>
+          <RequestDetails run={detailed} selected={inspected?.sequence} onSelect={inspect} />
+          <ExpectedVersusActual run={detailed} />
         </div>
       )}
 
@@ -222,8 +223,8 @@ export function Playground({ scenarios, scenario, run, runError, onReloadRun, se
           onClose={closeConfiguration}
         />
       )}
-      {run && inspected && (
-        <RequestInspector request={inspected} run={run} onClose={() => inspect(undefined)} />
+      {detailed && inspected && (
+        <RequestInspector request={inspected} run={detailed} onClose={() => inspect(undefined)} />
       )}
     </>
   );

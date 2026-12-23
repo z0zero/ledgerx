@@ -2,7 +2,7 @@ import { Check, Ellipsis, Minus, X, type LucideIcon } from "lucide-react";
 import type { Tone } from "@/components/status";
 import { isFinished } from "@/features/simulation/outcomes";
 import type { OutcomeCounts, SimulationRun } from "@/lib/api/types";
-import { formatRupiah, pluralize } from "@/lib/format";
+import { formatCount, formatRupiah } from "@/lib/format";
 
 interface Headline {
   tone: Tone;
@@ -85,11 +85,11 @@ function driftNote(drift: SimulationRun["drift"]) {
   return `${change} ${cleanup}. Reconciliation reported ${report}.`;
 }
 
-/** `1 transfer declined: insufficient funds.` For a card that is not followed by a list of the requests and their reasons. */
+/** `1 declined: insufficient funds.` For a card that is not followed by a list of the requests and their reasons. */
 export function declineNote({ requests }: SimulationRun) {
   const declined = requests.filter(({ outcome }) => outcome === "DECLINED");
   const [reason, ...others] = new Set(declined.map((request) => request.reason));
   return reason && others.length === 0
-    ? `${pluralize(declined.length, "transfer")} declined: ${reason.toLowerCase()}.`
+    ? `${formatCount(declined.length)} declined: ${reason.toLowerCase()}.`
     : undefined;
 }

@@ -6,6 +6,7 @@ import { ErrorState } from "@/components/states";
 import { scenarioSlug } from "@/features/simulation/configuration";
 import { declineNote } from "@/features/simulation/headline";
 import { playgroundPath } from "@/features/simulation/playground-address";
+import { replayOf } from "@/features/simulation/replay";
 import { RunButton } from "@/features/simulation/run-button";
 import { SimulationCard, type SimulationState } from "@/features/simulation/simulation-card";
 import { SimulationCardSkeleton } from "@/features/simulation/simulation-card-skeleton";
@@ -24,7 +25,9 @@ export function FeaturedSimulation() {
   const simulation = useRunSimulation();
   // Comes back when a repetition is refused.
   const [previous, setPrevious] = useState<SimulationRun>();
+  const [watched, setWatched] = useState<SimulationRun>();
   const run = simulation.data ?? previous;
+  const replay = run && run === simulation.data && run !== watched ? replayOf(run) : undefined;
 
   function start() {
     setPrevious(run);
@@ -33,10 +36,10 @@ export function FeaturedSimulation() {
 
   function currentState(plan: SimulationPreview): SimulationState {
     if (simulation.isPending) {
-      return { phase: "running", preview: plan, isRepetition: run !== undefined };
+      return { phase: "running", preview: plan, previous };
     }
     return run
-      ? { phase: "recorded", run, isNew: run === simulation.data }
+      ? { phase: "recorded", run, replay, onWatched: () => setWatched(run) }
       : { phase: "planned", preview: plan };
   }
 
@@ -62,7 +65,13 @@ export function FeaturedSimulation() {
         simulation={currentState(preview.data)}
         title={scenario.title}
         subtitle={scenario.question}
-        action={<RunButton isRepetition={run !== undefined} pending={simulation.isPending} onClick={start} />}
+        action={
+          <RunButton
+            isRepetition={(replay ? previous : run) !== undefined}
+            pending={simulation.isPending || replay !== undefined}
+            onClick={start}
+          />
+        }
         footer={
           <>
             <p className="flex items-center gap-6 text-muted-foreground max-md:gap-4">
@@ -72,8 +81,7 @@ export function FeaturedSimulation() {
             <ArrowLink to={playgroundPath()}>Explore all scenarios</ArrowLink>
           </>
         }
-        // On phones the title already takes two lines, and a third one would move the button.
-        resultNote={run && <span className="max-md:hidden">{declineNote(run)}</span>}
+        resultNote={run && declineNote(run)}
         resultLink={
           <ArrowLink to={playgroundPath({ scenario: scenarioSlug(featured.scenario), run: run?.id })}>
             Open in Playground

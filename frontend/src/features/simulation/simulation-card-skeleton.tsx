@@ -6,8 +6,9 @@ import { Skeleton } from "@/components/ui/skeleton";
  * which its text takes a line less or, from 39.75rem on, its wallets stand next to each other.
  */
 const featuredHeight =
-  "min-h-224.5 min-[21.5rem]:min-h-218.5 min-[25.5rem]:min-h-212 min-[39.75rem]:min-h-125.25 md:min-h-133 min-[54.25rem]:min-h-121.5 dock:min-h-102.5";
-const plainHeight = "min-h-192.5 min-[21rem]:min-h-174.5 min-[39.75rem]:min-h-100 md:min-h-103.5";
+  "min-h-241.25 min-[25.5rem]:min-h-233.25 min-[37.25rem]:min-h-221.75 min-[39.75rem]:min-h-125.25 md:min-h-133 min-[54.25rem]:min-h-121.5 dock:min-h-102.5";
+const plainHeight =
+  "min-h-209 min-[21.5rem]:min-h-191.5 min-[37.25rem]:min-h-185 min-[39.75rem]:min-h-100 md:min-h-103.5";
 
 export function SimulationCardSkeleton({ isFeatured = false }: { isFeatured?: boolean }) {
   return (

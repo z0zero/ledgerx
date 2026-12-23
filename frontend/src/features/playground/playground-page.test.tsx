@@ -175,6 +175,23 @@ describe("a run", () => {
     expect(address()).toBe(`?scenario=concurrent-transfers&run=${result.id}`);
   });
 
+  it("is replayed before the page tells how it ended", async () => {
+    stubMediaQueries("(width >= 75rem)");
+    const { address } = open("/playground", { [START]: json(result) });
+    await userEvent.click(await button("Run simulation"));
+    await waitFor(() => expect(address()).toContain(result.id));
+
+    expect(await heading("Simulation running")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Expected outcome" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Request details" })).not.toBeInTheDocument();
+    expect(await button("Run simulation")).toHaveAttribute("aria-disabled", "true");
+
+    const details = await screen.findByRole("heading", { name: "Request details" }, { timeout: 3_000 });
+    expect(details).toBeVisible();
+    expect(await heading("Double spending prevented")).toBeVisible();
+    expect(await button("Run again")).not.toHaveAttribute("aria-disabled");
+  });
+
   it("that is refused leaves the plan and can be tried again", async () => {
     open("/playground", { [START]: [problem(409, "SIMULATION_IN_PROGRESS"), json(result)] });
     await userEvent.click(await button("Run simulation"));
