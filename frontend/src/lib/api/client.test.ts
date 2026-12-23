@@ -152,14 +152,27 @@ describe("failures", () => {
     expect(server.requests[0]?.signal.aborted).toBe(true);
   });
 
-  it("does not blame the backend for a cancelled request", async () => {
-    scriptFetch({ [WALLETS]: heldBack(json({ wallets: [], totalBalance: 0 })).reply });
+  it("does not blame the backend for a cancelled request, and ends it", async () => {
+    const server = scriptFetch({ [WALLETS]: heldBack(json({ wallets: [], totalBalance: 0 })).reply });
     const controller = new AbortController();
 
     const call = read(api.GET("/api/v1/wallets", { signal: controller.signal }));
+    const outcome = expect(call).rejects.toMatchObject({ name: "AbortError" });
+    await vi.waitFor(() => expect(server.requests).toHaveLength(1));
     controller.abort();
 
-    await expect(call).rejects.toMatchObject({ name: "AbortError" });
+    await outcome;
+    expect(server.requests[0]?.signal.aborted).toBe(true);
+  });
+
+  it("does not send a request that is cancelled already", async () => {
+    const server = scriptFetch({ [WALLETS]: json({ wallets: [], totalBalance: 0 }) });
+
+    await expect(read(api.GET("/api/v1/wallets", { signal: AbortSignal.abort() }))).rejects.toMatchObject({
+      name: "AbortError",
+    });
+
+    expect(server.requests).toHaveLength(0);
   });
 
   it("waits as long as the server asks for, otherwise a little longer every time", () => {

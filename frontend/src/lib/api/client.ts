@@ -160,14 +160,19 @@ const PATIENCE_MS = 30_000;
  * ends then, because a browser opens only six connections to a server and the dead ones would soon occupy them all.
  */
 export async function fetchInTime(input: string | Request, signal: AbortSignal, limit = PATIENCE_MS) {
-  const patience = new AbortController();
-  const timer = setTimeout(() => patience.abort(new DOMException("No answer", "TimeoutError")), limit);
+  const attempt = new AbortController();
+  const timer = setTimeout(() => attempt.abort(new DOMException("No answer", "TimeoutError")), limit);
+  // What `AbortSignal.any` does. Some browsers that can show everything else do not have it yet.
+  const cancel = () => attempt.abort(signal.reason);
+  signal.addEventListener("abort", cancel);
   try {
-    const response = await fetch(input, { signal: AbortSignal.any([signal, patience.signal]) });
+    signal.throwIfAborted();
+    const response = await fetch(input, { signal: attempt.signal });
     await response.clone().arrayBuffer();
     return response;
   } finally {
     clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
   }
 }
 
