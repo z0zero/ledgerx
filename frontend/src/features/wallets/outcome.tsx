@@ -5,6 +5,7 @@ import { StatusDisc } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import type { Transaction, Uuid } from "@/lib/api/types";
 import { formatTime } from "@/lib/format";
+import { onSingleClick } from "@/lib/single-click";
 
 interface OutcomeProps {
   tone: "success" | "warning";
@@ -56,12 +57,8 @@ export function OutcomeFooter({ transactionId, action, onAction }: OutcomeFooter
       <ArrowLink to={`/ledger?tx=${transactionId}`}>View in ledger</ArrowLink>
       <Button
         size="panel"
-        onClick={({ detail: clicks }) => {
-          // It stands where the form was submitted. The second click of a double click there must not take the result away.
-          if (clicks < 2) {
-            onAction();
-          }
-        }}
+        // It stands where the form was submitted. A double click there must not take the result away.
+        onClick={onSingleClick(onAction)}
       >
         {action}
       </Button>

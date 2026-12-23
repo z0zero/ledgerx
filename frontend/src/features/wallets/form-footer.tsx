@@ -1,5 +1,6 @@
 import { FormAlert } from "@/components/form-alert";
 import { Button } from "@/components/ui/button";
+import { onSingleClick } from "@/lib/single-click";
 
 interface FormFooterProps {
   /** The id of the form, because the footer of a panel is outside of it. */
@@ -37,8 +38,14 @@ export function FormFooter({
           The next page opens as soon as there is an answer.
         </p>
       )}
-      {/* What has been sent cannot be called back. */}
-      <Button variant="link" size="panel" aria-disabled={pending || undefined} onClick={onCancel}>
+      <Button
+        variant="link"
+        size="panel"
+        // What has been sent cannot be called back.
+        aria-disabled={pending || undefined}
+        // It may have said something else a moment ago. A double click must not close the form that has just begun again.
+        onClick={onSingleClick(onCancel)}
+      >
         {cancel}
       </Button>
       <Button type="submit" form={formId} size="panel" pending={pending}>

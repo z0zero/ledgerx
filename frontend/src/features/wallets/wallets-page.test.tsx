@@ -420,6 +420,13 @@ describe("a transfer", () => {
 
   const send = () => userEvent.click(panel("Transfer").getByRole("button", { name: "Transfer" }));
 
+  /** The second click of a double click, which lands on the button that has just taken the place of another one. */
+  const secondClick = (name: string) =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("button", { name }), { detail: 2 });
+      await Promise.resolve();
+    });
+
   it("announces an overdraft and sends it anyway", async () => {
     const { server } = await visit("/wallets", { [TRANSFER]: overdraft });
     await fillIn("100000");
@@ -682,6 +689,18 @@ describe("a transfer", () => {
     expect(amount()).toHaveValue("");
   });
 
+  it("stays open when the button that sets it aside is clicked twice", async () => {
+    await visit("/wallets", { [TRANSFER]: noConnection() });
+    await lose("25000");
+    await press("New transfer");
+
+    await secondClick("Cancel");
+
+    expect(amount()).toHaveValue("");
+    await press("Cancel");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("that had been declined gets a decision of its own when it is sent again", async () => {
     const declinedBefore = problem(422, "INSUFFICIENT_FUNDS", {
       transactionId: "t2",
@@ -714,9 +733,10 @@ describe("a transfer", () => {
     await visit("/wallets", { [TRANSFER]: json(posted, { status: 201 }) });
     await fillIn("25000");
     await send();
+    await screen.findByRole("heading", { name: "Transfer completed" });
 
-    // Stands where the other button was, so the second click of a double click lands here.
-    fireEvent.click(await screen.findByRole("button", { name: "New transfer" }), { detail: 2 });
+    await secondClick("New transfer");
+
     expect(screen.getByRole("heading", { name: "Transfer completed" })).toBeVisible();
   });
 
