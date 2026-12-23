@@ -145,7 +145,7 @@ it("keeps the last results when a check fails, and says how old they are", async
 it("keeps the journal when it cannot be loaded again", async () => {
   scriptFetch({
     [RECONCILIATION]: balanced,
-    [SEARCH]: [found([transferOf()]), problem(429, "RATE_LIMITED", { detail: "Too many requests." })],
+    [SEARCH]: [found([transferOf()]), problem(429, "RATE_LIMITED", { title: "Too many requests" })],
   });
   const queryClient = createQueryClient();
   renderLedger("", queryClient);
@@ -154,7 +154,7 @@ it("keeps the journal when it cannot be loaded again", async () => {
   await act(() => queryClient.invalidateQueries({ queryKey: queryKeys.transactionSearch }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "This page may be out of date. Too many requests.",
+    "Too many requests. This page may be out of date.",
   );
   expect(await transaction()).toBeVisible();
 });

@@ -245,7 +245,7 @@ describe("the address", () => {
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Wallet B{Enter}");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "This page may be out of date. Detail from the server.",
+      "Title from the server. This page may be out of date.",
     );
     expect(address()).toBe("/wallets?wallet=b");
   });
@@ -535,7 +535,7 @@ describe("a transfer", () => {
     await press("Close");
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "This page may be out of date. Detail from the server.",
+      "Title from the server. This page may be out of date.",
     );
     server.on(WALLETS, listOf({ ...walletA, balance: 75_000 }, { ...walletB, balance: 25_000 }));
     await act(() => vi.advanceTimersByTimeAsync(5_000));

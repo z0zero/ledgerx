@@ -16,7 +16,7 @@ export function PageHeader({ title }: { title: string }) {
       {failure && (
         // Next to the title it must not need more height than the title, so the page below stays where it is.
         <div role="alert" className="min-w-0 grow text-balance max-md:basis-full md:-my-2">
-          <OutdatedNotice>{`This page may be out of date. ${describeError(failure).detail}`}</OutdatedNotice>
+          <OutdatedNotice>{`${describeError(failure).title}. This page may be out of date.`}</OutdatedNotice>
         </div>
       )}
       {/* The bar at the top of the shell shows it on phones. */}
