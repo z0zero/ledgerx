@@ -60,6 +60,24 @@ it("follows the row down when everything above it gets longer", async () => {
   await vi.waitFor(() => expect(scrollY).toBe(900));
 });
 
+it("follows the row until the panel has docked, however long a slow computer takes", async () => {
+  const docking = [{ transitionProperty: "--docked" }] as unknown as Animation[];
+  const animations = vi.spyOn(document, "getAnimations").mockReturnValue(docking);
+  offset = 1400;
+  scrollY = 900;
+  await openPanel(1300);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  expect(scrollY).toBe(800);
+  offset = 1250;
+  await vi.waitFor(() => expect(scrollY).toBe(750));
+
+  animations.mockReturnValue([]);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  offset = 1200;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(scrollY).toBe(750);
+});
+
 it("leads back to exactly the same place in spite of rounded positions", async () => {
   offset = 1400;
   scrollY = 900;
@@ -93,8 +111,6 @@ it("stays where somebody has scrolled in the meantime", async () => {
   scrollY = 900;
   await openPanel(1250);
   await vi.waitFor(() => expect(scrollY).toBe(750));
-  // After the panel has settled
-  await new Promise((resolve) => setTimeout(resolve, 350));
   scrollY = 950;
   await closePanel(1400);
   await vi.waitFor(() => expect(scrollY).toBe(1100));

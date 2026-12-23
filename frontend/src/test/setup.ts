@@ -5,7 +5,8 @@ import { afterEach } from "vitest";
 // Testing Library only cleans up by itself where the test functions are global.
 afterEach(cleanup);
 
-// jsdom has no layout. Selects, radio groups and switches use these two, but work without an effect of them.
+// jsdom has neither layout nor animations. The components use these, but work without an effect of them.
+document.getAnimations = () => [];
 Element.prototype.scrollIntoView = () => undefined;
 globalThis.ResizeObserver = class {
   observe() {

@@ -1,3 +1,10 @@
+/* 0 while the line with the earlier balance is hidden, 1 when it has its full height. */
+@property --shown {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+
 /*
  * --px is one pixel of the design. It follows the root font size and the scale of the page. Strokes, dashes and arrowheads are
  * measured in it and never stretched, so they look the same however long a line is.
@@ -63,8 +70,8 @@
 
 /* The line is there from the start of a run, so the result does not push anything aside. Until then it takes no room. */
 .before {
-  block-size: 1lh;
-  margin-block-start: calc(5 * var(--px));
+  block-size: calc(1lh * var(--shown));
+  margin-block-start: calc(5 * var(--px) * var(--shown));
   color: var(--muted-foreground);
   /* The word before the balance is about 3.6em wide. */
   font-size: min(calc(22 * var(--px)), calc(30.5cqi / (var(--widest) + 3.6)));
@@ -73,8 +80,7 @@
 }
 
 .flow[data-state="planned"] .before {
-  block-size: 0;
-  margin-block-start: 0;
+  --shown: 0;
 }
 
 /* The length is a whole number of dashes and gaps plus one last dash, so a line never ends with a part of a dash. */
@@ -300,10 +306,9 @@
     animation: step 320ms ease-out;
   }
 
-  /* Wallets and lanes give way to the line instead of jumping apart. */
+  /* Wallets and lanes give way to the line instead of jumping apart. Its lengths also change when a side panel docks. */
   .before {
-    transition: 240ms ease-out;
-    transition-property: block-size, margin-block-start;
+    transition: --shown 240ms ease-out;
   }
 }
 

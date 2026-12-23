@@ -47,7 +47,10 @@ export function WalletList({ wallets, selectedId, onAddFunds }: WalletListProps)
               <WalletMinimal aria-hidden className={icon} strokeWidth={1.5} />
               <span>{wallet.name}</span>
               {/* The key lets every new balance fade in. */}
-              <span key={wallet.balance} className={cn(balance, "animate-in duration-500 fade-in-0")}>
+              <span
+                key={wallet.balance}
+                className={cn(balance, "animate-in transition-none duration-500 fade-in-0")}
+              >
                 {formatRupiah(wallet.balance)}
               </span>
             </Link>

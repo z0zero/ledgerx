@@ -1,8 +1,5 @@
 import { useEffect, type RefObject } from "react";
 
-/** A little longer than the transition of --docked in the style sheet. */
-const DOCKING_MS = 300;
-
 /** Browsers round positions. The differences must not add up when panels are opened and closed again and again. */
 const ROUNDING = 2;
 
@@ -20,6 +17,13 @@ function placeOf(element: Element | undefined): Place | undefined {
   }
   const { top, bottom } = element.getBoundingClientRect();
   return bottom > 0 && top < window.innerHeight ? { element, top, scrollY: window.scrollY } : undefined;
+}
+
+/** Whether the shell is still making room for a panel, or taking it back. The style sheet says how long that takes. */
+function isDocking() {
+  return document
+    .getAnimations()
+    .some((animation) => "transitionProperty" in animation && animation.transitionProperty === "--docked");
 }
 
 /**
@@ -45,7 +49,6 @@ export function useSteadyPage(mainRef: RefObject<HTMLElement | null>, dock: HTML
     }
 
     function hold({ element, top, scrollY }: Place) {
-      const end = performance.now() + DOCKING_MS;
       function follow() {
         if (!element.isConnected) {
           return;
@@ -56,7 +59,7 @@ export function useSteadyPage(mainRef: RefObject<HTMLElement | null>, dock: HTML
           window.scrollTo(0, next);
         }
         settledAt = window.scrollY;
-        if (performance.now() < end) {
+        if (isDocking()) {
           frame = requestAnimationFrame(follow);
         }
       }
