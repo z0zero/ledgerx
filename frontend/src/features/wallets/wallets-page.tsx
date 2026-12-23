@@ -120,6 +120,7 @@ function Workspace({ wallets, totalBalance, isRefreshing }: Wallets & { isRefres
           onAddFunds={({ id }) => open({ kind: "add-funds", walletId: id })}
         />
       )}
+      {wallets.length > 0 && <SimulationNote />}
       <div ref={historyStart} />
       {selected ? (
         <WalletHistory
@@ -206,7 +207,17 @@ function WorkspaceSkeleton() {
         </Button>
       </Summary>
       <WalletListSkeleton />
+      <SimulationNote />
       <WalletHistorySkeleton />
     </div>
+  );
+}
+
+/** They have the same names, so somebody who has just seen a simulation would miss its result here. */
+function SimulationNote() {
+  return (
+    <p className="mt-4 px-inset text-label text-pretty text-muted-foreground">
+      Simulations run with wallets of their own and leave these as they are.
+    </p>
   );
 }
