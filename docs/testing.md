@@ -16,6 +16,7 @@ Money software is only as trustworthy as the evidence that it works. The tests o
 | Integration | JUnit, Testcontainers, real HTTP | `backend/src/test`, `*IT`      | Migrations, constraints, triggers, privileges, concurrency, idempotency, rollback, authorization, simulations, API document |
 | Component   | Vitest, Testing Library          | `frontend/src`, `*.test.ts(x)` | Formatting, session handling, result presentation, forms, accessibility of interactive components                           |
 | End to end  | Playwright, axe                  | `frontend/e2e`                 | User journeys on desktop and mobile against the running application, layout, accessibility                                  |
+| Load        | k6                               | `load`                         | Many users paying at the same time, and the state of their books afterwards                                                 |
 
 ## Running the tests
 
@@ -44,6 +45,12 @@ docker compose up --build --detach --wait
 cd frontend
 npx playwright install chromium
 npm run test:e2e
+```
+
+The load test does as well. It creates users and transfers in the database of that application:
+
+```bash
+docker compose -f compose.yaml -f compose.load.yaml run --rm load
 ```
 
 ## Where to look first
@@ -75,6 +82,28 @@ all common widths by itself.
 Coverage tells which code was executed, not whether a mistake in it would be noticed. `BrokenLedgerXIT` tests that. It
 breaks LedgerX on purpose, for example by removing the row locks, by ignoring idempotency keys or by accepting forged
 tokens, and expects the playground to report every one of these defects.
+
+### Load test
+
+A hundred transfers per second between the wallets of 20 demo users. Many of them ask for more than the wallet holds,
+and every tenth one is sent twice. The test fails if
+
+- an answer says neither "completed" nor "declined", or a repeated transfer does not get the original answer,
+- the books of a user are out of balance afterwards, or money has appeared or disappeared,
+- more than 5 % of the transfers take longer than 250 ms, or LedgerX cannot keep up.
+
+| Transfers per second          | Duration | Median | 95 % below | 99 % below | Correct answers |
+| ----------------------------- | -------- | ------ | ---------- | ---------- | --------------- |
+| 100, the default              | 60 s     | 5 ms   | 8 ms       | 11 ms      | all of 6,602    |
+| 400                           | 20 s     | 4 ms   | 7 ms       | 11 ms      | all of 8,800    |
+| 1,500 requested, 900 answered | 15 s     | 102 ms | 228 ms     | 311 ms     | all of 13,936   |
+
+The last run asks for more than the machine can do, which k6 shares with LedgerX. It gets slower, but not wrong. The
+environment variables `RATE` and `DURATION` choose other values. k6 talks to the backend directly, because nginx limits
+what one address can use.
+
+As a counter-check, one balance was raised by Rp1 behind the back of LedgerX in the middle of a run. The test failed:
+PostgreSQL refused all further transfers of this wallet, and the reconciliation reported it.
 
 ## What is not covered
 

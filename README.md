@@ -67,7 +67,7 @@ The reasoning behind these mechanisms and what they cost is written down in the 
 | Backend    | Java 21, Spring Boot 4, Spring Security with JWT, Spring Data JPA and Hibernate, Flyway, Actuator and Micrometer |
 | Database   | PostgreSQL 18                                                                                                    |
 | Frontend   | React 19, TypeScript, Vite, Tailwind CSS, shadcn/ui, TanStack Query                                              |
-| Tests      | JUnit, Mockito, Testcontainers, ArchUnit, Vitest, Playwright, axe                                                |
+| Tests      | JUnit, Mockito, Testcontainers, ArchUnit, Vitest, Playwright, axe, k6                                            |
 | Operations | Docker Compose, nginx, GitHub Actions                                                                            |
 
 ## Documentation
@@ -84,6 +84,7 @@ The reasoning behind these mechanisms and what they cost is written down in the 
 backend/    Spring Boot application, organized by feature
 frontend/   React application and end-to-end tests
 infra/      Database bootstrap
+load/       Load test
 docs/       Architecture, decisions, API, testing, screenshots
 ```
 
