@@ -55,14 +55,15 @@ docker compose -f compose.yaml -f compose.load.yaml run --rm load
 
 ## Where to look first
 
-| Question                                                 | Test                                   |
-| -------------------------------------------------------- | -------------------------------------- |
-| Can the same balance be spent twice?                     | `PostingEngineIT`, `LedgerIntegrityIT` |
-| What happens to simultaneous requests with the same key? | `IdempotencyIT`                        |
-| Does a crash leave anything behind?                      | `SimulationPaymentsIT`                 |
-| Can somebody change the ledger with SQL?                 | `LedgerIntegrityIT`                    |
-| Can users reach data of others?                          | `WalletsIT`, `LedgerApiIT`             |
-| Would the playground notice a broken LedgerX?            | `BrokenLedgerXIT`                      |
+| Question                                                 | Test                                       |
+| -------------------------------------------------------- | ------------------------------------------ |
+| Can the same balance be spent twice?                     | `PostingEngineIT`, `LedgerIntegrityIT`     |
+| What happens to simultaneous requests with the same key? | `IdempotencyIT`                            |
+| Does a crash leave anything behind?                      | `SimulationPaymentsIT`                     |
+| What if the answer to a payment gets lost?               | `wallets.spec.ts`, `wallets-page.test.tsx` |
+| Can somebody change the ledger with SQL?                 | `LedgerIntegrityIT`                        |
+| Can users reach data of others?                          | `WalletsIT`, `LedgerApiIT`                 |
+| Would the playground notice a broken LedgerX?            | `BrokenLedgerXIT`                          |
 
 ## Results
 
@@ -108,6 +109,7 @@ PostgreSQL refused all further transfers of this wallet, and the reconciliation 
 ## What is not covered
 
 - Browsers other than Chromium.
+- Screen readers. The tests check names, roles, focus and contrast, but not how the pages sound.
 - HTTPS. The settings for it exist, but the tests use HTTP on the local machine.
 - Several instances of the backend, see [limits of the design](architecture.md#limits-of-the-design).
 - Histories with millions of transactions, and hardware that fails.
