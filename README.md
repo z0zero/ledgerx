@@ -35,8 +35,8 @@ docker compose down --volumes
    completed, the other one is declined, and no money is lost.
 2. **Playground.** Press `Configure` and let 50 requests of Rp10.000 compete for the same Rp100.000. The expected
    outcome, 10 funded and 40 declined, is shown before the run and compared with the observed one afterwards.
-3. **Inspect a request.** Open a declined one. `Summary` explains it in plain words, `Request` and `Response` show what
-   was really sent and received. Only the access token is masked.
+3. **Inspect a request.** Open a declined one. `Summary` explains it in plain words, `Request` and `Response` show the
+   bodies and the relevant headers as they were really sent and received. The access token is masked.
 4. **Break something.** `Failed transaction` crashes a transfer after the money has left the first wallet.
    `Ledger reconciliation` with `Simulated tampering` changes a balance behind the back of the ledger and shows that the
    books give it away.

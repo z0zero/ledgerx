@@ -147,7 +147,7 @@ erDiagram
     workspace ||--o{ ledger_transaction : contains
     workspace ||--o{ simulation_run : contains
     ledger_account ||--o| wallet : "is presented as"
-    simulation_run ||--o{ wallet : "uses"
+    simulation_run |o--o{ wallet : "uses"
     ledger_account ||--o{ ledger_transaction : "is debited by"
     ledger_account ||--o{ ledger_transaction : "is credited by"
     ledger_transaction ||--o{ ledger_entry : "has two or none"
