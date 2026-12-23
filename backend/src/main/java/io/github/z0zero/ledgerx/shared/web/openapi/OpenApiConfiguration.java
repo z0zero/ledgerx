@@ -25,8 +25,9 @@ class OpenApiConfiguration {
 
                         **How to try it out**
 
-                        1. Call `POST /api/v1/auth/demo` with the body `{}`. It opens a workspace of your own, with two \
-                        wallets and Rp100.000.
+                        1. If LedgerX is open in this browser, call `POST /api/v1/auth/refresh`. It gives you a token for the \
+                        wallets that you see there. Otherwise call `POST /api/v1/auth/demo` with the body `{}`. It opens a \
+                        new workspace with two wallets and Rp100.000, and this browser leaves the one it had.
                         2. Copy the `accessToken` of the response, press **Authorize** and paste it.
 
                         **Conventions**

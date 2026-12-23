@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "LedgerX API",
-    "description": "Wallets with virtual rupiah on a double-entry ledger. There is no real money in this sandbox.\n\n**How to try it out**\n\n1. Call `POST /api/v1/auth/demo` with the body `{}`. It opens a workspace of your own, with two wallets and Rp100.000.\n2. Copy the `accessToken` of the response, press **Authorize** and paste it.\n\n**Conventions**\n\n- Amounts are whole rupiah.\n- Every money movement needs an `Idempotency-Key`. A repeated request with the same key gets the original answer and moves nothing.\n- Errors are `application/problem+json` documents. Rely on their `code`, not on their text.\n- Every operation can also fail with 500 `INTERNAL_ERROR` or, while the database is busy, with 503 `TEMPORARILY_UNAVAILABLE`.\n",
+    "description": "Wallets with virtual rupiah on a double-entry ledger. There is no real money in this sandbox.\n\n**How to try it out**\n\n1. If LedgerX is open in this browser, call `POST /api/v1/auth/refresh`. It gives you a token for the wallets that you see there. Otherwise call `POST /api/v1/auth/demo` with the body `{}`. It opens a new workspace with two wallets and Rp100.000, and this browser leaves the one it had.\n2. Copy the `accessToken` of the response, press **Authorize** and paste it.\n\n**Conventions**\n\n- Amounts are whole rupiah.\n- Every money movement needs an `Idempotency-Key`. A repeated request with the same key gets the original answer and moves nothing.\n- Errors are `application/problem+json` documents. Rely on their `code`, not on their text.\n- Every operation can also fail with 500 `INTERNAL_ERROR` or, while the database is busy, with 503 `TEMPORARILY_UNAVAILABLE`.\n",
     "version": "v1"
   },
   "servers": [

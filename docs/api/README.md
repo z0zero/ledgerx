@@ -13,7 +13,9 @@ sandbox mode only.
 
 ## Try it out in Swagger UI
 
-1. Open `POST /api/v1/auth/demo`, press `Try it out` and `Execute`. You get a workspace with two wallets.
+1. If LedgerX is open in the same browser, open `POST /api/v1/auth/refresh`, press `Try it out` and `Execute`. You get a
+   token for the wallets that you see there. Otherwise use `POST /api/v1/auth/demo`. It opens a new workspace with two
+   wallets, and the browser leaves the one it had.
 2. Copy the `accessToken` of the response, press `Authorize` and paste it.
 3. Call any other operation.
 
