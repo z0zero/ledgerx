@@ -84,6 +84,20 @@ describe.each(["/sign-in", "/register"] as const)("%s", (path) => {
   });
 });
 
+describe("the way out of a demo session", () => {
+  const fate = /^Your demo wallets stay behind/;
+
+  it.each(["/sign-in", "/register"] as const)("tells on %s what happens to the demo wallets", (path) => {
+    visit(path, signedIn(demoUser));
+    expect(screen.getByText(fate)).toBeVisible();
+  });
+
+  it.each(["/sign-in", "/register"] as const)("says nothing on %s to somebody who has none", (path) => {
+    visit(path);
+    expect(screen.queryByText(fate)).not.toBeInTheDocument();
+  });
+});
+
 describe("signing in", () => {
   it("keeps what was typed after wrong credentials", async () => {
     visit("/sign-in", { signIn: refuse("INVALID_CREDENTIALS", "The password is not correct.") });
@@ -113,18 +127,6 @@ describe("signing in", () => {
 });
 
 describe("creating an account", () => {
-  const fate = /^Your demo wallets stay behind/;
-
-  it("tells demo users what happens to their wallets, and nobody else", () => {
-    visit("/register", signedIn(demoUser));
-    expect(screen.getByText(fate)).toBeVisible();
-  });
-
-  it("says nothing about demo wallets to somebody who has none", () => {
-    visit("/register");
-    expect(screen.queryByText(fate)).not.toBeInTheDocument();
-  });
-
   it("points to an email address that is taken", async () => {
     const detail = "An account with this email address already exists.";
     visit("/register", { register: refuse("EMAIL_ALREADY_REGISTERED", detail) });

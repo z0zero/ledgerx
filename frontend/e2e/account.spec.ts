@@ -7,6 +7,8 @@ test("register, sign out and sign in again", async ({ page }) => {
   await visit(page);
   await openAccountMenu(page);
   await accountEntry(page, "Create account").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Create account" })).toBeVisible();
+  await expect(page.getByRole("main")).toBeFocused();
   await page.getByRole("textbox", { name: "Name" }).fill("Ayu Lestari");
   await page.getByRole("textbox", { name: "Email" }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill("correct horse battery");
@@ -14,6 +16,7 @@ test("register, sign out and sign in again", async ({ page }) => {
 
   // A registered user starts with an empty workspace.
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("main")).toBeFocused();
   await expect(valueOf(page, "Total wallet funds")).toContainText("Rp0");
   await openAccountMenu(page);
   await expect(page.getByText(email)).toBeVisible();
@@ -42,11 +45,7 @@ test("the sandbox can be reset to its initial state", async ({ page }) => {
 
   await openAccountMenu(page);
   await accountEntry(page, "Reset sandbox").click();
-  await page
-    .getByRole("alertdialog")
-    .or(page.getByRole("dialog"))
-    .getByRole("button", { name: "Reset sandbox" })
-    .click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Reset sandbox" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   await expect(valueOf(page, "Total wallet funds")).toContainText("Rp100.000");
@@ -55,10 +54,19 @@ test("the sandbox can be reset to its initial state", async ({ page }) => {
   await expect(page).not.toHaveURL(oldWallet);
 });
 
-test("somebody who signed out can continue with a demo session", async ({ page }) => {
+test("a demo user is asked before signing out and can start over with another demo session", async ({
+  page,
+}) => {
   await visit(page);
   await openAccountMenu(page);
   await accountEntry(page, "Sign out").click();
+  const question = page.getByRole("alertdialog", { name: "Leave this demo session?" });
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  await openAccountMenu(page);
+  await accountEntry(page, "Sign out").click();
+  await question.getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("button", { name: "Continue with a demo session" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();

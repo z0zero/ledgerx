@@ -28,12 +28,13 @@ export function AccountPage({ title, notice, alternative, children }: AccountPag
     return <Navigate to="/" replace />;
   }
   return (
-    <main className="grid min-h-dvh justify-center px-5 py-8 *:my-auto">
+    // Not centered vertically, because the pages differ in height and the logo would jump from one to the other.
+    <main tabIndex={-1} className="grid justify-center px-5 pt-[max(2rem,10dvh)] pb-8 outline-none">
       <title>{`${title} · LedgerX`}</title>
       <div className="w-[min(27.5rem,100vw-2.5rem)]">
         <Logo />
         <h1 className="mt-13 text-title font-semibold tracking-[-0.01em]">{title}</h1>
-        {notice && <p className="mt-3 text-label text-muted-foreground">{notice}</p>}
+        {notice && <p className="mt-3 text-label text-pretty text-muted-foreground">{notice}</p>}
         <div className="mt-8.5">{children}</div>
         {session.demoAvailable && (
           <div className="mt-4 grid gap-4">

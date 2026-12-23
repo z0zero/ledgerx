@@ -9,19 +9,24 @@ import {
 import { Button } from "@/components/ui/button";
 import { describeError } from "@/lib/api/client";
 
-interface ResetDialogProps {
+interface ConfirmDialogProps {
+  title: string;
+  /** What will be lost. */
+  description: string;
+  /** Names the button after what it does. */
+  action: string;
+  onConfirm: () => Promise<unknown>;
   onClose: () => void;
-  onReset: () => Promise<unknown>;
 }
 
-/** Resetting throws away everything the user has done, so it is the one action that asks first. */
-export function ResetDialog({ onClose, onReset }: ResetDialogProps) {
+/** For the few actions that throw away everything the user has done. Nothing else asks first. */
+export function ConfirmDialog({ title, description, action, onConfirm, onClose }: ConfirmDialogProps) {
   const [state, setState] = useState<{ pending: boolean; problem?: string }>({ pending: false });
 
-  async function reset() {
+  async function confirm() {
     setState({ pending: true });
     try {
-      await onReset();
+      await onConfirm();
       onClose();
     } catch (error) {
       setState({ pending: false, problem: describeError(error).detail });
@@ -37,10 +42,9 @@ export function ResetDialog({ onClose, onReset }: ResetDialogProps) {
           document.querySelector("main")?.focus({ preventScroll: true });
         }}
       >
-        <AlertDialogTitle className="text-section font-semibold">Reset the sandbox?</AlertDialogTitle>
+        <AlertDialogTitle className="text-section font-semibold">{title}</AlertDialogTitle>
         <AlertDialogDescription className="mt-3 text-body text-muted-foreground">
-          You get two fresh wallets. Your current wallets, transactions and simulation results will no longer
-          be available.
+          {description}
         </AlertDialogDescription>
         {state.problem && (
           <p role="alert" className="mt-4 text-label text-danger">
@@ -53,8 +57,8 @@ export function ResetDialog({ onClose, onReset }: ResetDialogProps) {
               Cancel
             </Button>
           </AlertDialogCancel>
-          <Button size="panel" pending={state.pending} onClick={() => void reset()}>
-            Reset sandbox
+          <Button size="panel" pending={state.pending} onClick={() => void confirm()}>
+            {action}
           </Button>
         </div>
       </AlertDialogContent>

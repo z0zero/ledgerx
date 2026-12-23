@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { Navigate, NavigationType, Outlet, useLocation, useNavigate, useNavigationType } from "react-router";
-import { ResetDialog } from "@/app/reset-dialog";
+import { useState } from "react";
+import { Navigate, Outlet, useNavigate } from "react-router";
+import { ConfirmDialog } from "@/app/confirm-dialog";
 import { AppShell } from "@/components/shell/app-shell";
 import { useSession } from "@/features/auth/session";
 
@@ -8,8 +8,7 @@ import { useSession } from "@/features/auth/session";
 export function AppLayout() {
   const session = useSession();
   const navigate = useNavigate();
-  const [isResetting, setIsResetting] = useState(false);
-  usePageStart();
+  const [question, setQuestion] = useState<"reset" | "leave-demo">();
 
   if (session.status === "signed-out") {
     return <Navigate to="/sign-in" replace />;
@@ -17,30 +16,30 @@ export function AppLayout() {
   return (
     <AppShell
       user={session.user}
-      onSignOut={() => void session.signOut()}
-      onResetSandbox={() => setIsResetting(true)}
+      onSignOut={() => (session.user.kind === "DEMO" ? setQuestion("leave-demo") : void session.signOut())}
+      onResetSandbox={() => setQuestion("reset")}
       onCreateAccount={() => void navigate("/register")}
       onSignIn={() => void navigate("/sign-in")}
     >
       <Outlet />
-      {isResetting && <ResetDialog onClose={() => setIsResetting(false)} onReset={session.resetSandbox} />}
+      {question === "reset" && (
+        <ConfirmDialog
+          title="Reset the sandbox?"
+          description="You get two fresh wallets. Your current wallets, transactions and simulation results will no longer be available."
+          action="Reset sandbox"
+          onConfirm={session.resetSandbox}
+          onClose={() => setQuestion(undefined)}
+        />
+      )}
+      {question === "leave-demo" && (
+        <ConfirmDialog
+          title="Leave this demo session?"
+          description="A demo user has no password, so there is no way back. The wallets, transactions and simulation results of this session will no longer be available."
+          action="Sign out"
+          onConfirm={session.signOut}
+          onClose={() => setQuestion(undefined)}
+        />
+      )}
     </AppShell>
   );
-}
-
-/** A new page starts at its top, for the eyes as well as for the keyboard. Going back keeps the position. */
-function usePageStart() {
-  const { pathname } = useLocation();
-  const navigationType = useNavigationType();
-  const shown = useRef(pathname);
-  useEffect(() => {
-    if (shown.current === pathname) {
-      return;
-    }
-    shown.current = pathname;
-    document.getElementById("content")?.focus({ preventScroll: true });
-    if (navigationType !== NavigationType.Pop) {
-      window.scrollTo(0, 0);
-    }
-  }, [pathname, navigationType]);
 }
