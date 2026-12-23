@@ -1,0 +1,352 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { configure, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { beforeEach, describe, expect, it } from "vitest";
+import { Component } from "@/features/wallets/wallets-page";
+import { createQueryClient } from "@/lib/api/query-client";
+import type { Page, Transaction, Wallet, WalletList, WalletTransaction } from "@/lib/api/types";
+import { stubMediaQueries } from "@/test/media-queries";
+import { heldBack, json, noConnection, problem, scriptFetch, type Reply } from "@/test/scripted-fetch";
+
+// Every test loads a whole page. On a busy machine that can take longer than the default of one second.
+configure({ asyncUtilTimeout: 4_000 });
+
+const WALLETS = "GET /api/v1/wallets";
+const CREATE = "POST /api/v1/wallets";
+const HISTORY_A = "GET /api/v1/wallets/a/transactions";
+const HISTORY_B = "GET /api/v1/wallets/b/transactions";
+const TOP_UP_A = "POST /api/v1/wallets/a/top-ups";
+const TRANSFER = "POST /api/v1/transfers";
+
+const walletA: Wallet = {
+  id: "a",
+  name: "Wallet A",
+  balance: 100_000,
+  currency: "IDR",
+  createdAt: "2026-01-01T08:00:00Z",
+};
+const walletB: Wallet = { ...walletA, id: "b", name: "Wallet B", balance: 0 };
+
+const topUp: WalletTransaction = {
+  transactionId: "t1",
+  type: "TOP_UP",
+  status: "POSTED",
+  declineReason: null,
+  direction: "IN",
+  amount: 100_000,
+  counterparty: "Virtual funding",
+  balanceAfter: 100_000,
+  note: null,
+  createdAt: "2026-01-01T09:30:00Z",
+};
+const declined: WalletTransaction = {
+  ...topUp,
+  transactionId: "t2",
+  type: "TRANSFER",
+  status: "DECLINED",
+  declineReason: "INSUFFICIENT_FUNDS",
+  direction: "OUT",
+  amount: 250_000,
+  counterparty: "Wallet B",
+  balanceAfter: null,
+};
+
+const accountA = { id: "a", name: "Wallet A", kind: "WALLET" } as const;
+const accountB = { id: "b", name: "Wallet B", kind: "WALLET" } as const;
+const posted: Transaction = {
+  id: "t3",
+  type: "TRANSFER",
+  status: "POSTED",
+  declineReason: null,
+  amount: 25_000,
+  currency: "IDR",
+  debitAccount: accountA,
+  creditAccount: accountB,
+  availableBalance: null,
+  note: null,
+  requestId: "req_1",
+  origin: null,
+  correlationId: null,
+  createdAt: "2026-01-01T10:00:00Z",
+  entries: [
+    {
+      id: 1,
+      account: accountA,
+      direction: "DEBIT",
+      amount: 25_000,
+      balanceBefore: 100_000,
+      balanceAfter: 75_000,
+    },
+    { id: 2, account: accountB, direction: "CREDIT", amount: 25_000, balanceBefore: 0, balanceAfter: 25_000 },
+  ],
+};
+
+const listOf = (...wallets: Wallet[]) =>
+  json({
+    wallets,
+    totalBalance: wallets.reduce((total, { balance }) => total + balance, 0),
+  } satisfies WalletList);
+
+/** Answers with the requested page, like the server does. A page behind the last one is empty. */
+const historyOf =
+  (...transactions: WalletTransaction[]): Reply =>
+  (request) => {
+    const params = new URL(request.url).searchParams;
+    const [page, size] = [Number(params.get("page")), Number(params.get("size"))];
+    return Response.json({
+      items: transactions.slice(page * size, (page + 1) * size),
+      page,
+      size,
+      totalItems: transactions.length,
+      totalPages: Math.ceil(transactions.length / size),
+    } satisfies Page<WalletTransaction>);
+  };
+
+/** Opens the page for a demo user, unless the script says otherwise, and waits until everything is loaded. */
+async function visit(address: string, script: Record<string, Reply | Reply[]> = {}) {
+  const server = scriptFetch({
+    [WALLETS]: listOf(walletA, walletB),
+    [HISTORY_A]: historyOf(topUp),
+    [HISTORY_B]: historyOf(),
+    ...script,
+  });
+  const router = createMemoryRouter([{ path: "/wallets", Component }], { initialEntries: [address] });
+  const { container } = render(
+    <QueryClientProvider client={createQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(container.querySelector("[aria-busy=true]")).toBeNull());
+  return {
+    server,
+    address: () => router.state.location.pathname + router.state.location.search,
+  };
+}
+
+const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+const history = (wallet: string) => screen.getByRole("table", { name: `Transactions in ${wallet}` });
+const panel = (name: string) => within(screen.getByRole("dialog", { name }));
+const amount = () => screen.getByRole("textbox", { name: "Amount" });
+const keysOf = (requests: Request[]) => requests.map((request) => request.headers.get("Idempotency-Key"));
+
+beforeEach(() => {
+  // Panels cover the page here, because docking them takes the shell.
+  stubMediaQueries();
+});
+
+describe("the address", () => {
+  it("stays plain while the first wallet stands in for a choice", async () => {
+    const { address } = await visit("/wallets");
+
+    expect(history("Wallet A")).toBeVisible();
+    expect(screen.getByRole("link", { name: /Wallet A/ })).toHaveAttribute("aria-current", "true");
+    expect(address()).toBe("/wallets");
+  });
+
+  it("forgets a wallet that does not exist", async () => {
+    const { address, server } = await visit("/wallets?wallet=gone&page=3");
+
+    expect(history("Wallet A")).toBeVisible();
+    expect(address()).toBe("/wallets");
+    expect(server.calls).toEqual([WALLETS, HISTORY_A]);
+  });
+
+  it("keeps a new wallet while the list does not know it yet", async () => {
+    const refreshed = heldBack(listOf(walletA, walletB));
+    const { address } = await visit("/wallets", {
+      [WALLETS]: [listOf(walletA), refreshed.reply],
+      [CREATE]: json(walletB, { status: 201 }),
+    });
+    await press("New wallet");
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Wallet B{Enter}");
+    await waitFor(() => expect(address()).toBe("/wallets?wallet=b"));
+    refreshed.release();
+
+    expect(await screen.findByText("Nothing has happened in this wallet yet.")).toBeVisible();
+    expect(address()).toBe("/wallets?wallet=b");
+  });
+
+  it("forgets a page behind the last one, but not the wallet", async () => {
+    const { address } = await visit("/wallets?wallet=a&page=9");
+
+    expect(screen.getByText("Sandbox funding")).toBeVisible();
+    expect(address()).toBe("/wallets?wallet=a");
+  });
+
+  it("names the page of a long history", async () => {
+    const transactions = Array.from({ length: 11 }, (_, index) => ({
+      ...topUp,
+      transactionId: `t${index}`,
+      note: `Number ${index + 1}`,
+    }));
+    const { address } = await visit("/wallets", { [HISTORY_A]: historyOf(...transactions) });
+
+    await press("Next page");
+
+    expect(await screen.findByText("Number 11")).toBeVisible();
+    expect(address()).toBe("/wallets?page=2");
+  });
+});
+
+describe("the history", () => {
+  it("never looks as if a declined transfer had moved money", async () => {
+    await visit("/wallets", { [HISTORY_A]: historyOf(declined) });
+
+    const row = within(history("Wallet A")).getByRole("row", { name: /Declined/ });
+
+    expect(
+      within(row)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual([
+      expect.any(String),
+      "To Wallet B",
+      "Rp250.000",
+      "Unchanged",
+      "DeclinedInsufficient funds",
+      "",
+    ]);
+  });
+
+  it("can fail without taking the wallets with it", async () => {
+    const { server } = await visit("/wallets", {
+      [HISTORY_A]: [
+        problem(400, "MALFORMED_REQUEST", { detail: "The history is not available." }),
+        historyOf(topUp),
+      ],
+    });
+
+    expect(screen.getByText("The history is not available.")).toBeVisible();
+    expect(screen.getByRole("link", { name: /Wallet A/ })).toBeVisible();
+    await press("Try again");
+
+    expect(await screen.findByText("Sandbox funding")).toBeVisible();
+    expect(server.callsOf(WALLETS)).toHaveLength(1);
+  });
+
+  it("moves on to another wallet when this one is gone, for example after a reset in another tab", async () => {
+    const { address } = await visit("/wallets?wallet=a", {
+      [WALLETS]: [listOf(walletA), listOf(walletB)],
+      [HISTORY_A]: problem(404, "WALLET_NOT_FOUND"),
+      [HISTORY_B]: historyOf(topUp),
+    });
+
+    expect(await screen.findByText("Sandbox funding")).toBeVisible();
+    expect(history("Wallet B")).toBeVisible();
+    expect(address()).toBe("/wallets");
+  });
+});
+
+it("leads a new user to a first wallet and then to its funds", async () => {
+  const { address } = await visit("/wallets", {
+    [WALLETS]: [listOf(), listOf(walletB)],
+    [CREATE]: json(walletB, { status: 201 }),
+  });
+  await press("Create your first wallet");
+  expect(screen.queryByRole("button", { name: "Transfer" })).not.toBeInTheDocument();
+  await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Wallet B{Enter}");
+
+  expect(await screen.findByText("Nothing has happened in this wallet yet.")).toBeVisible();
+  expect(address()).toBe("/wallets?wallet=b");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  await press("Add funds");
+  expect(screen.getByRole("dialog", { name: "Add funds" })).toHaveTextContent("Wallet B");
+});
+
+it("offers a transfer only if there are two wallets", async () => {
+  await visit("/wallets", { [WALLETS]: listOf(walletA) });
+
+  expect(screen.getByRole("button", { name: "New wallet" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Transfer" })).not.toBeInTheDocument();
+});
+
+describe("a transfer", () => {
+  async function fillIn(rupiah: string) {
+    await press("Transfer");
+    await userEvent.type(amount(), rupiah);
+  }
+
+  const send = () => userEvent.click(panel("Transfer").getByRole("button", { name: "Transfer" }));
+
+  it("announces an overdraft and sends it anyway", async () => {
+    const { server } = await visit("/wallets", {
+      [TRANSFER]: problem(422, "INSUFFICIENT_FUNDS", {
+        detail: "Only Rp100.000 was available for this Rp100.001 transfer.",
+        transactionId: "t2",
+        requested: 100_001,
+        available: 100_000,
+      }),
+    });
+    await fillIn("100000");
+    expect(panel("Transfer").getByRole("status")).toHaveTextContent("Rp100.000 available.");
+    await userEvent.type(amount(), "{Backspace}1");
+    expect(panel("Transfer").getByRole("status")).toHaveTextContent(
+      "Rp100.000 is available, so this transfer will",
+    );
+
+    await send();
+
+    expect(await screen.findByRole("heading", { name: "Transfer declined" })).toHaveFocus();
+    expect(screen.getByText("No funds moved.")).toBeVisible();
+    expect(server.callsOf(TRANSFER)).toHaveLength(1);
+  });
+
+  it("keeps the form and its key until the outcome is known, even if the panel was closed", async () => {
+    const { server } = await visit("/wallets", {
+      [TRANSFER]: [noConnection(), noConnection(), json(posted, { status: 201 })],
+    });
+    await fillIn("25000");
+    await send();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "It is safe to try again: the money cannot move twice.",
+    );
+    expect(amount()).toHaveValue("25.000");
+
+    await send();
+    await press("Close");
+    await fillIn("25000");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await send();
+
+    expect(await screen.findByText("Transfer completed")).toBeVisible();
+    const [first, ...repeated] = keysOf(server.callsOf(TRANSFER));
+    expect(first).toBeTruthy();
+    expect(repeated).toEqual([first, first]);
+  });
+
+  it("goes on between the same wallets", async () => {
+    await visit("/wallets?wallet=b", { [TRANSFER]: json(posted, { status: 201 }) });
+    await fillIn("25000");
+    await send();
+    await userEvent.click(await screen.findByRole("button", { name: "New transfer" }));
+
+    expect(amount()).toHaveFocus();
+    expect(amount()).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "From" })).toHaveTextContent("Wallet B");
+    expect(screen.getByRole("combobox", { name: "To" })).toHaveTextContent("Wallet A");
+  });
+});
+
+describe("a limit", () => {
+  it("of the workspace is explained above the button, because the name is fine", async () => {
+    const detail = "A workspace can hold up to 20 wallets.";
+    await visit("/wallets", { [CREATE]: problem(409, "WALLET_LIMIT_REACHED", { detail }) });
+    await press("New wallet");
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Travel{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeValid();
+  });
+
+  it("of a balance is explained at the amount", async () => {
+    const detail = "This would raise a balance above the supported maximum.";
+    await visit("/wallets", { [TOP_UP_A]: problem(422, "BALANCE_LIMIT_EXCEEDED", { detail }) });
+    await press("Add funds to Wallet A");
+    await press("Rp500.000");
+    await userEvent.type(amount(), "{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+    expect(amount()).toHaveAccessibleDescription(detail);
+  });
+});

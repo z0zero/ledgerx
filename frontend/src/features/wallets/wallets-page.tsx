@@ -1,0 +1,207 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRightLeft, Plus } from "lucide-react";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
+import { Kpi, KpiStrip } from "@/components/kpi-strip";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState, ErrorState } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { AddFundsPanel } from "@/features/wallets/add-funds-panel";
+import { NewWalletPanel } from "@/features/wallets/new-wallet-panel";
+import { TransferPanel } from "@/features/wallets/transfer-panel";
+import { WalletHistory, WalletHistorySkeleton } from "@/features/wallets/wallet-history";
+import { WalletList, WalletListSkeleton } from "@/features/wallets/wallet-list";
+import { readView, searchOf } from "@/features/wallets/wallet-view";
+import { describeError } from "@/lib/api/client";
+import { useTopUp, useTransfer } from "@/lib/api/mutations";
+import { walletsQuery } from "@/lib/api/queries";
+import type { Uuid, WalletList as Wallets } from "@/lib/api/types";
+import { formatRupiah, pluralize } from "@/lib/format";
+import { useReducedMotion } from "@/lib/hooks/use-media-query";
+
+export function Component() {
+  const list = useQuery(walletsQuery());
+  return (
+    <>
+      <PageHeader title="Wallets" />
+      {list.data ? (
+        <Workspace {...list.data} isRefreshing={list.isFetching} />
+      ) : list.error ? (
+        <ErrorState {...describeError(list.error)} onRetry={() => void list.refetch()} />
+      ) : (
+        <WorkspaceSkeleton />
+      )}
+    </>
+  );
+}
+
+type OpenPanel = { kind: "new-wallet" } | { kind: "transfer" } | { kind: "add-funds"; walletId: Uuid };
+
+function Workspace({ wallets, totalBalance, isRefreshing }: Wallets & { isRefreshing: boolean }) {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const view = readView(params);
+  const selected = view.walletId ? wallets.find(({ id }) => id === view.walletId) : wallets[0];
+  const historyStart = useVisibleHistory(selected?.id);
+
+  const [panel, setPanel] = useState<OpenPanel | null>(null);
+  // Not in the panels: after an unclear outcome a payment keeps its idempotency key, also when its panel is opened again.
+  const topUp = useTopUp();
+  const transfer = useTransfer();
+  const funded = panel?.kind === "add-funds" && wallets.find(({ id }) => id === panel.walletId);
+
+  function open(next: OpenPanel) {
+    for (const payment of [topUp, transfer]) {
+      if (!payment.isPending) {
+        payment.reset();
+      }
+    }
+    setPanel(next);
+  }
+
+  function close() {
+    setPanel(null);
+  }
+
+  return (
+    <>
+      <Summary
+        total={
+          <span className="flex flex-wrap items-center gap-x-5">
+            {formatRupiah(totalBalance)}
+            <span className="text-label font-normal text-muted-foreground">
+              {pluralize(wallets.length, "wallet")}
+            </span>
+          </span>
+        }
+      >
+        {wallets.length > 0 && (
+          <Button
+            variant="outline"
+            aria-expanded={panel?.kind === "new-wallet"}
+            onClick={() => open({ kind: "new-wallet" })}
+          >
+            <Plus aria-hidden />
+            New wallet
+          </Button>
+        )}
+        {wallets.length > 1 && (
+          <Button
+            variant={panel?.kind === "transfer" ? "outline" : "primary"}
+            aria-expanded={panel?.kind === "transfer"}
+            onClick={() => open({ kind: "transfer" })}
+          >
+            <ArrowRightLeft aria-hidden />
+            Transfer
+          </Button>
+        )}
+      </Summary>
+
+      {wallets.length === 0 ? (
+        <EmptyState
+          title="You have no wallets yet."
+          action={
+            <Button onClick={() => open({ kind: "new-wallet" })}>
+              <Plus aria-hidden />
+              Create your first wallet
+            </Button>
+          }
+        />
+      ) : (
+        <WalletList
+          wallets={wallets}
+          selectedId={selected?.id}
+          onAddFunds={({ id }) => open({ kind: "add-funds", walletId: id })}
+        />
+      )}
+      <div ref={historyStart} />
+      {selected ? (
+        <WalletHistory
+          wallet={selected}
+          view={view}
+          onAddFunds={() => open({ kind: "add-funds", walletId: selected.id })}
+        />
+      ) : (
+        view.walletId && (
+          <>
+            <WalletHistorySkeleton />
+            {/* Not before the list is up to date, because the wallet may have been created a moment ago. */}
+            {!isRefreshing && <Navigate to={{ search: "" }} replace />}
+          </>
+        )
+      )}
+
+      {panel?.kind === "new-wallet" && (
+        <NewWalletPanel
+          onClose={close}
+          onCreated={({ id }) => {
+            close();
+            void navigate({ search: searchOf({ walletId: id }) });
+          }}
+        />
+      )}
+      {panel?.kind === "transfer" && selected && (
+        <TransferPanel wallets={wallets} source={selected} transfer={transfer} onClose={close} />
+      )}
+      {funded && <AddFundsPanel key={funded.id} wallet={funded} topUp={topUp} onClose={close} />}
+    </>
+  );
+}
+
+/**
+ * Below a long list of wallets the history is out of sight, but choosing a wallet has to have a visible effect. As long as the
+ * first rows are in view, the page stays where it is.
+ */
+function useVisibleHistory(walletId: Uuid | undefined) {
+  const start = useRef<HTMLDivElement>(null);
+  const shown = useRef(walletId);
+  const isMotionReduced = useReducedMotion();
+  useEffect(() => {
+    if (shown.current === walletId || !start.current) {
+      return;
+    }
+    shown.current = walletId;
+    if (start.current.getBoundingClientRect().top > window.innerHeight * 0.7) {
+      start.current.scrollIntoView({ block: "center", behavior: isMotionReduced ? "auto" : "smooth" });
+    }
+  }, [walletId, isMotionReduced]);
+  return start;
+}
+
+/** How much there is, and what can be done with it. */
+function Summary({ total, children }: { total: ReactNode; children: ReactNode }) {
+  return (
+    <div className="mb-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-5">
+      <KpiStrip>
+        <Kpi label="Total wallet funds">{total}</Kpi>
+      </KpiStrip>
+      <div className="flex flex-wrap gap-4 pr-0.5 max-md:w-full max-md:*:grow">{children}</div>
+    </div>
+  );
+}
+
+function WorkspaceSkeleton() {
+  return (
+    <div aria-busy>
+      <Summary
+        total={
+          <div className="flex h-lh items-center">
+            <Skeleton className="h-8 w-72" />
+          </div>
+        }
+      >
+        <Button variant="outline" disabled>
+          <Plus aria-hidden />
+          New wallet
+        </Button>
+        <Button disabled>
+          <ArrowRightLeft aria-hidden />
+          Transfer
+        </Button>
+      </Summary>
+      <WalletListSkeleton />
+      <WalletHistorySkeleton />
+    </div>
+  );
+}
