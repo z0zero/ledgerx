@@ -4,6 +4,7 @@ import type { AccountActions, AccountUser } from "@/components/shell/account-ent
 import { DockContext } from "@/components/shell/dock-context";
 import { TabBar, TopBar } from "@/components/shell/phone-bars";
 import { Sidebar } from "@/components/shell/sidebar";
+import { useSteadyPage } from "@/components/shell/use-steady-page";
 
 interface AppShellProps extends AccountActions {
   user: AccountUser;
@@ -17,6 +18,7 @@ interface AppShellProps extends AccountActions {
 export function AppShell({ user, children, ...actions }: AppShellProps) {
   const main = useRef<HTMLElement>(null);
   const [dock, setDock] = useState<HTMLElement | null>(null);
+  useSteadyPage(main, dock);
   return (
     <DockContext value={dock}>
       <div className="shell flex min-h-dvh max-md:flex-col">
