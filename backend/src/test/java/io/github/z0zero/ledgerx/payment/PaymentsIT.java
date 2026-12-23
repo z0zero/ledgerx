@@ -115,11 +115,13 @@ class PaymentsIT extends IntegrationTest {
         assertThat(claimsOf(user)).isEqualTo(1);
     }
 
-    @Test
-    void rejectsUnknownProperties() {
+    /** One of them could be a mistake that decides how much money moves. */
+    @ParameterizedTest
+    @ValueSource(strings = {"\"ammount\": 2", "\"amount\": 2"})
+    void rejectsUnknownAndRepeatedProperties(String property) {
         String body = """
-                {"sourceWalletId": "%s", "destinationWalletId": "%s", "amount": 1, "ammount": 2}
-                """.formatted(source, destination);
+                {"sourceWalletId": "%s", "destinationWalletId": "%s", "amount": 1, %s}
+                """.formatted(source, destination, property);
 
         assertThat(codeOf(user.post("/api/v1/transfers", body, "transfer-1")))
                 .isEqualTo(ErrorCode.MALFORMED_REQUEST.name());
