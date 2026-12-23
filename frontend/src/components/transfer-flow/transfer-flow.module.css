@@ -1,0 +1,386 @@
+/*
+ * --px is one pixel of the design. It follows the root font size and the scale of the page. Strokes, dashes and arrowheads are
+ * measured in it and never stretched, so they look the same however long a line is.
+ */
+.container {
+  container: flow / inline-size;
+}
+
+/* The flexible rows keep the wallets together in the middle when the lanes are taller. */
+.flow {
+  --px: calc(0.0625rem * var(--ui-scale));
+
+  display: grid;
+  grid-template: 1fr repeat(3, auto) 1fr / minmax(25.7%, max-content) minmax(0, 1fr) minmax(
+      25.7%,
+      max-content
+    );
+  column-gap: 3.4cqi;
+  padding-inline: calc(5 * var(--px));
+}
+
+/* Both wallets share their rows, so the balances are level even if only one of the wallets names its owner. */
+.wallet {
+  display: grid;
+  grid-row: 2 / span 3;
+  grid-template-rows: subgrid;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: calc(20 * var(--px));
+  font-size: calc(24 * var(--px));
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.icon {
+  flex: none;
+  inline-size: calc(42 * var(--px));
+  block-size: calc(42 * var(--px));
+}
+
+.owner {
+  color: var(--muted-foreground);
+  font-size: calc(18.5 * var(--px));
+  font-weight: 400;
+}
+
+/*
+ * CSS cannot fit a text into a width by itself, so the component tells how wide the balances are. Large ones become smaller
+ * instead of taking the room from the lanes.
+ */
+.balance {
+  min-inline-size: calc(var(--reserved) * 1em);
+  margin-block-start: calc(8 * var(--px));
+  font-size: min(calc(50 * var(--px)), calc(30.5cqi / var(--widest)));
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.before {
+  min-block-size: 1lh;
+  margin-block-start: calc(5 * var(--px));
+  color: var(--muted-foreground);
+  /* The word before the balance is about 3.6em wide. */
+  font-size: min(calc(22 * var(--px)), calc(30.5cqi / (var(--widest) + 3.6)));
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+/* The length is a whole number of dashes and gaps plus one last dash, so a line never ends with a part of a dash. */
+.lanes {
+  container-type: inline-size;
+  display: grid;
+  grid-area: 1 / 2 / -1;
+  place-self: center;
+  row-gap: calc(3 * var(--px));
+  inline-size: calc(round(down, 100% - 12 * var(--px), 20 * var(--px)) + 12 * var(--px));
+}
+
+/*
+ * One row for the label and one for the line. Lines that stop take their label next to them, but keep the empty row, so a lane
+ * stays where it is when its outcome becomes known.
+ */
+.lane {
+  --track: calc(25 * var(--px));
+  --turn: 0deg;
+  --progress: 1;
+
+  position: relative;
+  display: grid;
+  grid-template:
+    [label] calc(35 * var(--px)) [line] var(--track) / [line] var(--reach)
+    [barrier] auto [side] minmax(max-content, 1fr);
+  align-items: center;
+}
+
+.lane[data-direction="backward"] {
+  --turn: 180deg;
+
+  grid-template-columns: [side] minmax(max-content, 1fr) [barrier] auto [line] var(--reach);
+}
+
+/* How far a line gets that does not arrive. It becomes shorter when its label needs the room. */
+.lane[data-shape="barrier"] {
+  --reach: minmax(calc(24 * var(--px)), calc(round(47% - 4 * var(--px), 20 * var(--px)) + 4 * var(--px)));
+}
+
+.lane[data-shape="return"] {
+  --reach: minmax(calc(59 * var(--px)), calc(47% + 35 * var(--px)));
+}
+
+.lane[data-shape="arrow"] {
+  --reach: 0;
+}
+
+.lane[data-replaying] {
+  --progress: clamp(0, (var(--elapsed) - var(--start)) / max(var(--arrival) - var(--start), 1), 1);
+}
+
+/* Drawn from left to right and then turned. The clip hides the part of a line that has not left the wallet yet. */
+.path {
+  position: relative;
+  grid-area: line / line;
+  block-size: var(--track);
+  rotate: var(--turn);
+  clip-path: inset(-1rem -1rem -1rem 0);
+}
+
+.whole {
+  grid-column: 1 / -1;
+}
+
+.plan {
+  opacity: calc(1 - var(--progress));
+}
+
+.rail {
+  position: absolute;
+  inset: 0;
+}
+
+.path:not(.plan) .rail {
+  translate: calc((var(--progress) - 1) * 100%);
+}
+
+.stroke {
+  position: absolute;
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: calc(3 * var(--px));
+}
+
+/* The arrowhead covers the rest. A blunt end would stick out at its tip. */
+.stroke:has(+ .head) {
+  inline-size: calc(100% - 2 * var(--px));
+}
+
+.dashed {
+  stroke-dasharray: calc(12 * var(--px)) calc(8 * var(--px));
+}
+
+/* The first dash follows the dot. */
+.origin + .rail .dashed {
+  stroke-dashoffset: calc(-12 * var(--px));
+}
+
+.origin {
+  position: absolute;
+  inset-block-start: calc(50% - 6.5 * var(--px));
+  inline-size: calc(13 * var(--px));
+  block-size: calc(13 * var(--px));
+  border-radius: 50%;
+  background: currentColor;
+  forced-color-adjust: none;
+  /* Appears when the request is sent. */
+  scale: min(1, 12 * var(--progress));
+}
+
+.head {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  block-size: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: calc(3 * var(--px));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.head path {
+  vector-effect: non-scaling-stroke;
+}
+
+/* The outline of a rounded rectangle, clockwise from its upper left corner. The clip cuts off its left end. */
+.loop {
+  --radius: calc(9 * var(--px));
+}
+
+.loop rect {
+  x: calc(-1 * var(--radius));
+  y: calc(3.5 * var(--px));
+  width: calc(100% + var(--radius));
+  height: calc(2 * var(--radius));
+  rx: var(--radius);
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--progress));
+}
+
+.loop .origin {
+  inset-block-start: calc(-3 * var(--px));
+}
+
+.loop .head {
+  inset: calc(12.5 * var(--px)) auto auto 0;
+  block-size: calc(18 * var(--px));
+  rotate: 180deg;
+  /* Appears when the line is back. */
+  scale: clamp(0, 12 * var(--progress) - 11, 1);
+}
+
+.barrier {
+  grid-area: line / barrier;
+  inline-size: calc(38 * var(--px));
+  block-size: calc(38 * var(--px));
+  margin: calc(-1.5 * var(--px));
+}
+
+.label {
+  display: grid;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* Reserves the room for the final text, so nothing moves while a group counts up. */
+.label > *,
+.label::after {
+  grid-area: 1 / 1;
+}
+
+.label::after {
+  content: attr(data-final);
+  visibility: hidden;
+}
+
+.above {
+  grid-area: label / 1 / auto / -1;
+  justify-self: center;
+  font-size: min(calc(25 * var(--px)), calc(100cqi / (0.56 * var(--characters))));
+  text-align: center;
+}
+
+.beside {
+  grid-area: line / side;
+  justify-self: start;
+  margin-inline-start: calc(18.5 * var(--px));
+  font-size: min(calc(21 * var(--px)), calc((100cqi - 78 * var(--px)) / (0.56 * var(--characters))));
+}
+
+.lane[data-direction="backward"] .beside {
+  justify-self: end;
+  margin-inline: 0 calc(18.5 * var(--px));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flow[data-state="running"] .dashed {
+    animation: flow 1.6s linear infinite;
+  }
+
+  .step {
+    animation: step 320ms ease-out;
+  }
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: calc(-20 * var(--px));
+  }
+}
+
+@keyframes step {
+  from {
+    color: var(--success);
+  }
+}
+
+/* The source on top, the destination below it, and the lanes side by side in between. */
+@container flow (width < 35rem) {
+  .flow {
+    grid-template: none / 100%;
+    row-gap: calc(24 * var(--px));
+  }
+
+  .wallet {
+    grid-row: auto;
+    grid-template-rows: none;
+  }
+
+  .balance {
+    min-inline-size: 0;
+    font-size: min(calc(50 * var(--px)), calc(96cqi / var(--widest)));
+  }
+
+  .before {
+    font-size: calc(22 * var(--px));
+  }
+
+  .lanes {
+    display: flex;
+    flex-wrap: wrap;
+    grid-area: auto;
+    gap: calc(20 * var(--px)) calc(16 * var(--px));
+    inline-size: 100%;
+    padding-inline-start: calc(8.5 * var(--px));
+  }
+
+  .lane {
+    --length: calc(132 * var(--px));
+    --turn: 90deg;
+
+    flex: 1 1 28%;
+    grid-template: [line] var(--reach) [barrier] auto [rest] 1fr / [line] var(--track) [side] 1fr;
+    block-size: var(--length);
+  }
+
+  .lane[data-direction="backward"] {
+    --turn: 270deg;
+
+    grid-template: [rest] 1fr [barrier] auto [line] var(--reach) / [line] var(--track) [side] 1fr;
+  }
+
+  .lane[data-shape="barrier"] {
+    --reach: calc(64 * var(--px));
+  }
+
+  .lane[data-shape="return"] {
+    --reach: calc(99 * var(--px));
+  }
+
+  .path {
+    place-self: center;
+    inline-size: var(--reach);
+  }
+
+  .whole {
+    grid-area: 1 / line / -1;
+    inline-size: var(--length);
+  }
+
+  .barrier {
+    grid-area: barrier / line;
+    justify-self: center;
+  }
+
+  .above,
+  .beside,
+  .lane[data-direction="backward"] .beside {
+    justify-self: start;
+    margin-inline: calc(16 * var(--px)) 0;
+    font-size: calc(21 * var(--px));
+    text-align: start;
+    white-space: normal;
+  }
+
+  .above {
+    grid-area: 1 / side / -1;
+  }
+
+  .beside {
+    grid-area: barrier / side;
+  }
+
+  .lane[data-shape="return"] .beside {
+    grid-row: line;
+  }
+}

@@ -19,6 +19,7 @@ export interface FlowLane {
 
 export interface FlowWallet {
   name: string;
+  /** `NaN` when the balance is not known. */
   balance: number;
   /** The balance before the run. Shown below the balance when it is set. */
   before?: number;
@@ -32,8 +33,8 @@ export interface FlowWallet {
  */
 export interface Replay {
   durationMs: number;
-  /** One event per request, in the order in which the ledger decided. */
-  events: { atMs: number; laneId: string }[];
+  /** One event per request, in the order in which the ledger decided. The request itself was sent at `startedMs`. */
+  events: { startedMs: number; atMs: number; laneId: string }[];
   /** The balances after each posted transfer, in the same order. */
   balances: { atMs: number; source: number; destination: number }[];
 }
