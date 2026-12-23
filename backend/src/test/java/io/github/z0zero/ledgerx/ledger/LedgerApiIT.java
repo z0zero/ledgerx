@@ -67,6 +67,7 @@ class LedgerApiIT extends IntegrationTest {
         assertThat(amountsOf("?query=_unch"))
                 .as("an underscore is not a wildcard")
                 .isEmpty();
+        assertThat(search("?query=\0").path("code").asString()).isEqualTo(ErrorCode.VALIDATION_FAILED.name());
     }
 
     @Test

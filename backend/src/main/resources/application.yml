@@ -32,6 +32,11 @@ spring:
       fail-on-unknown-properties: true
     mapper:
       allow-coercion-of-scalars: false
+    factory:
+      constraints:
+        read:
+          # One mebibyte. No request is larger, and an unlimited body could exhaust the memory.
+          max-document-length: 1048576
 
 server:
   port: 8080

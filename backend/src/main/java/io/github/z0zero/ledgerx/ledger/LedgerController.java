@@ -4,6 +4,7 @@ import io.github.z0zero.ledgerx.shared.web.ApiException;
 import io.github.z0zero.ledgerx.shared.web.CurrentUserId;
 import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import io.github.z0zero.ledgerx.shared.web.PageResponse;
+import io.github.z0zero.ledgerx.shared.web.SingleLine;
 import io.github.z0zero.ledgerx.workspace.WorkspaceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -47,6 +48,7 @@ class LedgerController {
             @Parameter(description = "Start of a transaction or request id, or part of a note")
                     @RequestParam(required = false)
                     @Size(max = 140)
+                    @SingleLine
                     String query,
             @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {

@@ -8,6 +8,7 @@ import io.github.z0zero.ledgerx.ledger.TransactionStatus;
 import io.github.z0zero.ledgerx.ledger.TransactionType;
 import io.github.z0zero.ledgerx.shared.web.CurrentUserId;
 import io.github.z0zero.ledgerx.shared.web.PageResponse;
+import io.github.z0zero.ledgerx.shared.web.SingleLine;
 import io.github.z0zero.ledgerx.workspace.WorkspaceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -46,7 +47,7 @@ class WalletController {
     }
 
     record CreateWalletRequest(
-            @NotBlank(message = "Enter a name.") @Size(max = 40, message = "Use at most 40 characters.")
+            @NotBlank(message = "Enter a name.") @Size(max = 40, message = "Use at most 40 characters.") @SingleLine
             String name) {
 
         CreateWalletRequest {

@@ -67,6 +67,8 @@ class WalletsIT extends IntegrationTest {
         assertThat(codeOf(user.post(WALLETS, Map.of()))).isEqualTo(ErrorCode.VALIDATION_FAILED.name());
         assertThat(codeOf(user.post(WALLETS, Map.of("name", "x".repeat(41)))))
                 .isEqualTo(ErrorCode.VALIDATION_FAILED.name());
+        assertThat(codeOf(user.post(WALLETS, Map.of("name", "nul\0byte"))))
+                .isEqualTo(ErrorCode.VALIDATION_FAILED.name());
     }
 
     @Test
