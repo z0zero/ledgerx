@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = process.env.LEDGERX_URL ?? "http://localhost:3000";
 
-const LIMITS = "**/limits.spec.ts";
+const WEB_SERVER = "**/web-server.spec.ts";
 const SCREENSHOTS = "**/screenshots/**";
 
 /** Runs against the complete application, for example started with `docker compose up --build`. */
@@ -22,11 +22,11 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      testIgnore: [LIMITS, SCREENSHOTS],
+      testIgnore: [WEB_SERVER, SCREENSHOTS],
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 1024 } },
     },
-    { name: "mobile", testIgnore: [LIMITS, SCREENSHOTS], use: { ...devices["Pixel 7"] } },
+    { name: "mobile", testIgnore: [WEB_SERVER, SCREENSHOTS], use: { ...devices["Pixel 7"] } },
     // Comes last, because all tests share the limits of one address.
-    { name: "limits", testMatch: LIMITS, dependencies: ["desktop", "mobile"] },
+    { name: "web server", testMatch: WEB_SERVER, dependencies: ["desktop", "mobile"] },
   ],
 });
