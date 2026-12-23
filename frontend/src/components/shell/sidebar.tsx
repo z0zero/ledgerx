@@ -35,7 +35,7 @@ export function Sidebar({ user, actions }: SidebarProps) {
                 <NavLink
                   to={to}
                   end={to === "/"}
-                  className="flex h-12.5 items-center gap-6.5 rounded-control transition-colors duration-150 hover:bg-highlight/50 aria-[current=page]:bg-highlight max-lg:w-12.5 max-lg:justify-center lg:pl-5.25 touch:min-h-touch touch:min-w-touch"
+                  className="flex h-12.5 items-center gap-6.5 rounded-control transition-colors duration-150 hover:bg-highlight/50 active:bg-highlight aria-[current=page]:bg-highlight max-lg:w-12.5 max-lg:justify-center lg:pl-5.25 touch:min-h-touch touch:min-w-touch"
                 >
                   <Icon aria-hidden className="size-7.5 shrink-0" strokeWidth={1.5} />
                   <span className="max-lg:sr-only">{label}</span>
@@ -52,7 +52,7 @@ export function Sidebar({ user, actions }: SidebarProps) {
               href={API_DOCS_URL}
               target="_blank"
               rel="noreferrer"
-              className="flex h-12.25 items-center gap-3.5 rounded-control text-small transition-colors duration-150 hover:bg-highlight/50 max-lg:justify-center lg:pl-2 touch:min-h-touch"
+              className="flex h-12.25 items-center gap-3.5 rounded-control text-small transition-colors duration-150 hover:bg-highlight/50 active:bg-highlight max-lg:justify-center lg:pl-2 touch:min-h-touch"
             >
               <SquareArrowOutUpRight aria-hidden className="size-6 shrink-0" strokeWidth={1.75} />
               <span className="max-lg:sr-only">API docs</span>
@@ -72,7 +72,7 @@ function AccountMenu({ user, actions }: SidebarProps) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={`Account: ${user.displayName}`}
-        className="mt-2.75 flex min-w-0 items-center gap-4.5 rounded-control py-1 transition-colors duration-150 hover:bg-highlight/50 data-[state=open]:bg-highlight/50 max-lg:justify-center lg:pl-0.5 touch:min-h-touch"
+        className="mt-2.75 flex min-w-0 items-center gap-4.5 rounded-control py-1 transition-colors duration-150 hover:bg-highlight/50 active:bg-highlight data-[state=open]:bg-highlight/50 max-lg:justify-center lg:pl-0.5 touch:min-h-touch"
       >
         <Avatar name={user.displayName} />
         <span className="truncate pr-2 text-label max-lg:sr-only">{user.displayName}</span>

@@ -13,7 +13,7 @@ type ArrowLinkProps = {
 
 export function ArrowLink({ to, href, className, children }: ArrowLinkProps) {
   const classes = cn(
-    "group -mr-1.75 inline-flex items-center gap-1 rounded-control text-body whitespace-nowrap text-link transition-colors duration-150 hover:text-foreground touch:min-h-touch",
+    "group -mr-1.75 inline-flex items-center gap-1 rounded-control text-body whitespace-nowrap text-link transition-colors duration-150 hover:text-foreground active:opacity-80 touch:min-h-touch",
     className,
   );
   const arrow = (

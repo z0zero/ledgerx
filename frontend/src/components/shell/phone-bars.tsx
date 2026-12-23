@@ -78,7 +78,7 @@ export function TabBar() {
               end={to === "/"}
               className="group flex h-15 min-h-[52px] flex-col items-center justify-center gap-0.5 text-[0.6875rem] text-muted-foreground -outline-offset-2 aria-[current=page]:text-foreground"
             >
-              <span className="rounded-full px-4.5 py-1 transition-colors duration-150 group-aria-[current=page]:bg-highlight">
+              <span className="rounded-full px-4.5 py-1 transition-colors duration-150 group-active:bg-highlight/60 group-aria-[current=page]:bg-highlight">
                 <Icon aria-hidden className="size-7" strokeWidth={1.75} />
               </span>
               {label}

@@ -53,7 +53,7 @@ function TableRow({ selected = false, className, ...props }: TableRowProps) {
       className={cn(
         "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-b border-divider px-2.5 py-4 transition-colors duration-150 @xl:table-row",
         props.onClick && "cursor-pointer",
-        props.onClick && !selected && "hover:bg-card",
+        props.onClick && !selected && "hover:bg-card active:bg-highlight/50",
         selected && selectedRow,
         className,
       )}

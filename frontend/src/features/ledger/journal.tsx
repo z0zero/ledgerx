@@ -89,7 +89,11 @@ function JournalGroup({ transaction, isOpen, link }: JournalGroupProps) {
   return (
     <tbody
       role="rowgroup"
-      className={cn(group, "transition-colors duration-150", isOpen ? openGroup : "hover:bg-card")}
+      className={cn(
+        group,
+        "transition-colors duration-150",
+        isOpen ? openGroup : "hover:bg-card active:bg-highlight/50",
+      )}
     >
       <tr role="row" className={line}>
         <td role="cell" className={cn(cell, "hidden text-muted-foreground tabular-nums @2xl:block")}>

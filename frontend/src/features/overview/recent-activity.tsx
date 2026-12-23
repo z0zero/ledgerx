@@ -69,7 +69,7 @@ function ActivityRow({ item }: { item: ActivityItem }) {
   return (
     <Link
       to={to}
-      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-2.5 py-3.5 transition-colors duration-150 hover:bg-card @xl:col-span-full @xl:min-h-15 @xl:grid-cols-subgrid @xl:gap-x-[normal] @xl:py-2.5 @xl:pr-3.5 @xl:pl-4"
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-2.5 py-3.5 transition-colors duration-150 hover:bg-card active:bg-highlight/50 @xl:col-span-full @xl:min-h-15 @xl:grid-cols-subgrid @xl:gap-x-[normal] @xl:py-2.5 @xl:pr-3.5 @xl:pl-4"
     >
       <Icon aria-hidden className="size-7.5 @max-xl:row-span-2" strokeWidth={1.5} />
       <span>

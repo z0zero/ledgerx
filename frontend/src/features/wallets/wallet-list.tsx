@@ -23,7 +23,7 @@ const selected = cn(
 );
 
 const selectable =
-  "before:absolute before:-inset-x-1.5 before:inset-y-0 before:-z-10 before:rounded-control before:transition-colors before:duration-150 hover:before:bg-card";
+  "before:absolute before:-inset-x-1.5 before:inset-y-0 before:-z-10 before:rounded-control before:transition-colors before:duration-150 hover:before:bg-card active:before:bg-highlight/50";
 
 interface WalletListProps {
   wallets: Wallet[];
