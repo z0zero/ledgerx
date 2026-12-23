@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { UseMutationResult } from "@tanstack/react-query";
+import { NavigationType, useBlocker } from "react-router";
 import { describeMoneyFailure, type Movement } from "@/features/wallets/money-failure";
 import { isOutcomeUnknown } from "@/lib/api/idempotency";
+import type { TransferResult } from "@/lib/api/mutations";
 import { useForm, type Parsed } from "@/lib/hooks/use-form";
+
+type Payment<Input> = UseMutationResult<Pick<TransferResult, "status">, Error, Input>;
 
 interface PaymentFormOptions<Draft, Input> {
   movement: Movement;
-  payment: UseMutationResult<unknown, Error, Input>;
+  payment: Payment<Input>;
   initial: Draft;
   parse: (draft: Draft) => Parsed<Input, Draft>;
   /** What the fields show after a payment with these values. */
@@ -21,6 +25,7 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
   options: PaymentFormOptions<Draft, Input>,
 ) {
   const { movement, payment, initial, parse, next } = options;
+  const isLeaving = useAnswerBeforeLeaving(payment);
   const [isUnclear, setIsUnclear] = useState(false);
   const { draft, change, restart, errors, failure, formProps } = useForm({
     initial,
@@ -54,8 +59,33 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
     footerProps: {
       formId: formProps.id,
       pending: payment.isPending,
+      isLeaving,
       isRepeat: isUnclear,
       problem: failure ? describeMoneyFailure(failure, movement) : undefined,
     },
   };
+}
+
+/**
+ * Another page opens only when there is an answer, otherwise nobody would learn what became of the money, and might send it again.
+ * After anything but a completed payment this page stays, because the answer needs attention.
+ */
+function useAnswerBeforeLeaving<Input>({ isPending, data }: Payment<Input>) {
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation, historyAction }) =>
+      isPending &&
+      nextLocation.pathname !== currentLocation.pathname &&
+      // The application itself leaves the page like this, for example because the user has changed.
+      historyAction !== NavigationType.Replace,
+  );
+  useEffect(() => {
+    if (blocker.state === "blocked" && !isPending) {
+      if (data?.status === "POSTED") {
+        blocker.proceed();
+      } else {
+        blocker.reset();
+      }
+    }
+  }, [blocker, isPending, data]);
+  return blocker.state === "blocked";
 }

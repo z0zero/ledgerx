@@ -1,7 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, RouterProvider, type RouterNavigateOptions } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Component } from "@/features/wallets/wallets-page";
 import { createQueryClient } from "@/lib/api/query-client";
@@ -82,6 +82,13 @@ const posted: Transaction = {
   ],
 };
 
+const overdraft = problem(422, "INSUFFICIENT_FUNDS", {
+  detail: "Only Rp100.000 was available for this Rp100.001 transfer.",
+  transactionId: "t2",
+  requested: 100_001,
+  available: 100_000,
+});
+
 const listOf = (...wallets: Wallet[]) =>
   json({
     wallets,
@@ -111,7 +118,13 @@ async function visit(address: string, script: Record<string, Reply | Reply[]> = 
     [HISTORY_B]: historyOf(),
     ...script,
   });
-  const router = createMemoryRouter([{ path: "/wallets", Component }], { initialEntries: [address] });
+  const router = createMemoryRouter(
+    [
+      { path: "/wallets", Component },
+      { path: "/", element: "Another page" },
+    ],
+    { initialEntries: [address] },
+  );
   const { container } = render(
     <QueryClientProvider client={createQueryClient()}>
       <RouterProvider router={router} />
@@ -121,6 +134,7 @@ async function visit(address: string, script: Record<string, Reply | Reply[]> = 
   return {
     server,
     address: () => router.state.location.pathname + router.state.location.search,
+    leave: (options?: RouterNavigateOptions) => act(() => router.navigate("/", options)),
   };
 }
 
@@ -286,14 +300,7 @@ describe("a transfer", () => {
   const send = () => userEvent.click(panel("Transfer").getByRole("button", { name: "Transfer" }));
 
   it("announces an overdraft and sends it anyway", async () => {
-    const { server } = await visit("/wallets", {
-      [TRANSFER]: problem(422, "INSUFFICIENT_FUNDS", {
-        detail: "Only Rp100.000 was available for this Rp100.001 transfer.",
-        transactionId: "t2",
-        requested: 100_001,
-        available: 100_000,
-      }),
-    });
+    const { server } = await visit("/wallets", { [TRANSFER]: overdraft });
     await fillIn("100000");
     expect(panel("Transfer").getByRole("status")).toHaveTextContent("Rp100.000 available.");
     await userEvent.type(amount(), "{Backspace}1");
@@ -410,6 +417,46 @@ describe("a transfer", () => {
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Wallet A/ })).toHaveTextContent("Rp75.000");
+  });
+
+  it("is answered before another page opens", async () => {
+    const { reply, release } = heldBack(json(posted, { status: 201 }));
+    const { leave } = await visit("/wallets", { [TRANSFER]: reply });
+    await fillIn("25000");
+    await send();
+    await leave();
+    expect(panel("Transfer").getByText("The next page opens as soon as there is an answer.")).toBeVisible();
+
+    release();
+
+    expect(await screen.findByText("Another page")).toBeVisible();
+  });
+
+  it.each<[string, Reply, string]>([
+    ["was declined", overdraft, "Transfer declined"],
+    ["has no clear answer", noConnection(), "It is safe to try again: the money cannot move twice."],
+  ])("that %s keeps the page, because somebody has to see that", async (_, reply, message) => {
+    const held = heldBack(reply);
+    const { address, leave } = await visit("/wallets", { [TRANSFER]: held.reply });
+    await fillIn("25000");
+    await send();
+    await leave();
+    held.release();
+
+    expect(await screen.findByText(new RegExp(message))).toBeVisible();
+    await waitFor(() => expect(screen.queryByText(/^The next page/)).not.toBeInTheDocument());
+    expect(address()).toBe("/wallets");
+    await leave();
+    expect(screen.getByText("Another page")).toBeVisible();
+  });
+
+  it("does not hold the application back when the user has changed", async () => {
+    const { leave } = await visit("/wallets", { [TRANSFER]: heldBack(noConnection()).reply });
+    await fillIn("25000");
+    await send();
+    await leave({ replace: true });
+
+    expect(screen.getByText("Another page")).toBeVisible();
   });
 
   it("goes on between the same wallets", async () => {
