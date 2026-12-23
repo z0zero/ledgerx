@@ -1,0 +1,39 @@
+package io.github.z0zero.ledgerx.shared.web;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.net.URI;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Builds the RFC 9457 problem responses of the API, for controllers as well as for servlet filters. */
+@Component
+public class Problems {
+
+    private final JsonMapper jsonMapper;
+
+    Problems(JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
+    }
+
+    public ProblemDetail create(ErrorCode code, String detail, HttpServletRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(code.status(), detail);
+        problem.setType(URI.create(code.type()));
+        problem.setTitle(code.title());
+        problem.setInstance(URI.create(request.getRequestURI()));
+        problem.setProperty("code", code.name());
+        problem.setProperty("requestId", RequestId.of(request));
+        return problem;
+    }
+
+    /** Writes a problem from a place where no message converter runs, such as the security filter chain. */
+    public void write(ErrorCode code, String detail, HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        response.setStatus(code.status().value());
+        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        jsonMapper.writeValue(response.getOutputStream(), create(code, detail, request));
+    }
+}
