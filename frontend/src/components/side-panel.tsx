@@ -113,12 +113,15 @@ function PanelContent({ heading, title, subtitle, onClose, footer, openerRef, ch
           <X aria-hidden className="size-8.5" strokeWidth={1.35} />
         </Button>
       </header>
-      <div
-        // Takes the focus from content that is replaced, and with a click, so the keys scroll the panel and not the page.
-        tabIndex={-1}
-        className="min-h-0 grow overflow-y-auto overscroll-contain pt-6.5 pr-6 pb-8 pl-7.25 outline-none"
-      >
-        {children}
+      {/* Without a tabIndex. Browsers let Tab reach such a box if it scrolls and nothing in it can be reached. */}
+      <div className="min-h-0 grow overflow-y-auto overscroll-contain -outline-offset-2">
+        <div
+          // Takes the focus from content that is replaced, and with a click, so the keys scroll the panel and not the page.
+          tabIndex={-1}
+          className="min-h-full pt-6.5 pr-6 pb-8 pl-7.25 outline-none"
+        >
+          {children}
+        </div>
       </div>
       {footer && (
         // On very small phones the buttons are below each other.

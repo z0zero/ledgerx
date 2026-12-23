@@ -140,6 +140,34 @@ test("a transfer whose refusal got lost goes through once the wallet has enough 
   await expect(history.getByRole("row", { name: /To Wallet B.*Posted/ })).toHaveCount(1);
 });
 
+test("the keys scroll the answer to a transfer and not the page next to it", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Phones have no keyboard navigation to test.");
+  await page.setViewportSize({ width: 1366, height: 560 });
+  await visit(page, "/wallets");
+  const transfer = await sendTransfer(page, "25000");
+  const answer = transfer.getByRole("heading", { name: "Transfer completed" });
+  await expect(answer).toBeFocused();
+  const scrolled = () =>
+    answer.evaluate((heading) =>
+      Array.from(document.querySelectorAll("*"))
+        .filter(({ scrollTop }) => scrollTop > 0)
+        .map((box) => (box.contains(heading) ? "panel" : "page")),
+    );
+
+  // From the buttons below, there is a way back.
+  await page.keyboard.press("Tab");
+  await expect(transfer.getByRole("link", { name: "View in ledger" })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("End");
+  await expect.poll(scrolled).toEqual(["panel"]);
+  await page.keyboard.press("Home");
+  await expect.poll(scrolled).toEqual([]);
+
+  await transfer.getByText("Rp25.000").first().click();
+  await page.keyboard.press("End");
+  await expect.poll(scrolled).toEqual(["panel"]);
+});
+
 test("a wallet name can be used only once", async ({ page }) => {
   await visit(page, "/wallets");
   await page.getByRole("button", { name: "New wallet" }).click();
