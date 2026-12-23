@@ -138,7 +138,12 @@ export function SessionProvider({ openStartPage, children }: SessionProviderProp
   };
 
   if (isStarting || isStartingOver) {
-    return <StartupPage status={isStarting ? state.status : "starting"} />;
+    return (
+      <StartupPage
+        status={isStarting ? state.status : "starting"}
+        onUseAccount={() => changeTo({ status: "signed-out", user: null, expired: false })}
+      />
+    );
   }
   return (
     <SessionContext value={{ ...state, ...actions, demoAvailable }}>

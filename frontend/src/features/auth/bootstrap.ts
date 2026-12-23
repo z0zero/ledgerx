@@ -37,6 +37,8 @@ async function resumeOrStartDemo(signal: AbortSignal): Promise<Start> {
     return { session: resumed, demoAvailable: true };
   }
   const session = await startDemo();
+  // Somebody who has chosen to sign in meanwhile must not end up in the demo.
+  signal.throwIfAborted();
   return { session, demoAvailable: session !== null };
 }
 

@@ -240,6 +240,30 @@ describe("a visit while the backend cannot help", () => {
     expect(await heading("Overview")).toBeVisible();
     expect(server.callsOf(DEMO)).toHaveLength(2);
   });
+
+  it("lets people with an account sign in while there is no room for demo sessions", async () => {
+    const secondAttempt = heldBack(json(demo, { status: 201 }));
+    const server = scriptFetch({
+      [REFRESH]: newVisitor,
+      [DEMO]: [problem(429, "RATE_LIMITED", { headers: { "Retry-After": "40" } }), secondAttempt.reply],
+      [LOGIN]: json(ayu),
+      [WALLETS]: ownWallet,
+    });
+    visit();
+    await heading("Too many visitors right now");
+    await wait(40);
+    expect(server.callsOf(DEMO)).toHaveLength(2);
+
+    await press("Use an account instead");
+    expect(await heading("Sign in")).toBeVisible();
+    secondAttempt.release();
+    await wait(60);
+    expect(await heading("Sign in"), "the demo session came too late").toBeVisible();
+
+    await press("Sign in");
+    expect(await screen.findByText("Signed in as Ayu Lestari")).toBeVisible();
+    expect(server.callsOf(DEMO)).toHaveLength(2);
+  });
 });
 
 describe("another account in the same browser", () => {

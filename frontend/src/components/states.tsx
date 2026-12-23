@@ -64,18 +64,21 @@ interface FullPageStateProps {
   detail: ReactNode;
   /** Something is still going on, for example another attempt to reach the backend. */
   busy?: boolean;
+  /** For whoever does not want to wait. */
+  action?: ReactNode;
 }
 
 /** Takes the place of the whole application, shell included. */
-export function FullPageState({ title, detail, busy = false }: FullPageStateProps) {
+export function FullPageState({ title, detail, busy = false, action }: FullPageStateProps) {
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
+    <main className="grid min-h-dvh place-content-center justify-items-center gap-9 p-6">
       <div role="status" className="flex max-w-xl flex-col items-center text-center">
         <LogoMark className="h-14" />
         <h1 className="mt-9 text-panel-title font-semibold">{title}</h1>
         <p className="mt-2.5 text-subtitle text-balance text-muted-foreground">{detail}</p>
         {busy && <LoaderCircle aria-hidden className="mt-9 size-7 animate-spin text-link" />}
       </div>
+      {action}
     </main>
   );
 }
