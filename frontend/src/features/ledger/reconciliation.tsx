@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, RefreshCw, TriangleAlert, X } from "lucide-react";
+import { Check, RefreshCw, X } from "lucide-react";
 import { Kpi, KpiStrip } from "@/components/kpi-strip";
-import { ErrorState } from "@/components/states";
+import { ErrorState, OutdatedNotice } from "@/components/states";
 import { StatusLabel } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -71,10 +71,9 @@ function BooksStatus({ balanced }: { balanced: boolean }) {
 function LastCheck({ report, error }: { report: ReconciliationReport; error: Error | null }) {
   if (error) {
     return (
-      <p className="flex items-start gap-2.5 text-danger">
-        <TriangleAlert aria-hidden className="mt-1 size-5 shrink-0" />
+      <OutdatedNotice>
         {`The last check failed. ${describeError(error).detail} These results are from ${formatClock(report.checkedAt)}.`}
-      </p>
+      </OutdatedNotice>
     );
   }
   return (

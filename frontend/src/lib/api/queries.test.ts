@@ -298,6 +298,37 @@ describe("polling", () => {
 });
 
 describe("data that is already there", () => {
+  const before = { wallets: [], totalBalance: 100_000 };
+  const after = { wallets: [], totalBalance: 75_000 };
+
+  it("is loaded again until that works, because it may be out of date", async () => {
+    const server = scriptFetch({ "GET /api/v1/wallets": [json(before), problem(500, "INTERNAL_ERROR")] });
+    const page = await show(walletsQuery());
+
+    void queryClient.invalidateQueries();
+    // The first attempt and two repetitions.
+    await wait(3_000);
+    expect(server.requests).toHaveLength(4);
+    expect(page.result).toMatchObject({ isError: true, data: before });
+
+    server.on("GET /api/v1/wallets", json(after));
+    await wait(5_000);
+    expect(page.result).toMatchObject({ isError: false, data: after });
+    await wait(60_000);
+    expect(server.requests).toHaveLength(5);
+  });
+
+  it("is not loaded again and again when the server refuses it", async () => {
+    const server = scriptFetch({ "GET /api/v1/wallets": [json(before), problem(404, "NOT_FOUND")] });
+    const page = await show(walletsQuery());
+
+    void queryClient.invalidateQueries();
+    await wait(60_000);
+
+    expect(page.result).toMatchObject({ isError: true, data: before });
+    expect(server.requests).toHaveLength(2);
+  });
+
   it.each([
     [
       "page of the ledger",

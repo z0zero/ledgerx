@@ -1,5 +1,6 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api, read } from "@/lib/api/client";
+import { untilUpToDate } from "@/lib/api/query-client";
 import type {
   ActivityItem,
   Page,
@@ -117,7 +118,7 @@ export function activityQuery(limit: number) {
     queryKey: [...queryKeys.activity, { limit }],
     queryFn: ({ signal }): Promise<{ items: ActivityItem[] }> =>
       read(api.GET("/api/v1/activity", { params: { query: { limit } }, signal })),
-    refetchInterval: ({ state }) => untilFinished(state.data?.items),
+    refetchInterval: ({ state }) => untilFinished(state.data?.items) || untilUpToDate(state),
   });
 }
 
@@ -146,7 +147,7 @@ export function simulationRunsQuery(limit: number) {
     queryKey: [...queryKeys.runList, { limit }],
     queryFn: ({ signal }): Promise<{ runs: SimulationRunSummary[] }> =>
       read(api.GET("/api/v1/sandbox/simulations", { params: { query: { limit } }, signal })),
-    refetchInterval: ({ state }) => untilFinished(state.data?.runs),
+    refetchInterval: ({ state }) => untilFinished(state.data?.runs) || untilUpToDate(state),
   });
 }
 
@@ -157,7 +158,7 @@ export function simulationRunQuery(id: Uuid) {
       read(api.GET("/api/v1/sandbox/simulations/{id}", { params: { path: { id } }, signal })),
     // A finished run never changes again.
     staleTime: ({ state }) => (state.data?.status === "RUNNING" ? 0 : Infinity),
-    refetchInterval: ({ state }) => untilFinished(state.data && [state.data]),
+    refetchInterval: ({ state }) => untilFinished(state.data && [state.data]) || untilUpToDate(state),
   });
 }
 

@@ -1,8 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Component } from "@/features/wallets/wallets-page";
 import { createQueryClient } from "@/lib/api/query-client";
 import type { Page, Transaction, Wallet, WalletList, WalletTransaction } from "@/lib/api/types";
@@ -135,6 +135,8 @@ beforeEach(() => {
   stubMediaQueries();
 });
 
+afterEach(() => void vi.useRealTimers());
+
 describe("the address", () => {
   it("stays plain while the first wallet stands in for a choice", async () => {
     const { address } = await visit("/wallets");
@@ -169,16 +171,16 @@ describe("the address", () => {
 
   it("keeps a new wallet when the list cannot be loaded again", async () => {
     const { address } = await visit("/wallets", {
-      [WALLETS]: [listOf(walletA), problem(422, "VALIDATION_FAILED"), listOf(walletA, walletB)],
+      [WALLETS]: [listOf(walletA), problem(422, "VALIDATION_FAILED")],
       [CREATE]: json(walletB, { status: 201 }),
     });
     await press("New wallet");
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Wallet B{Enter}");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Detail from the server.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "These balances may be out of date. Detail from the server.",
+    );
     expect(address()).toBe("/wallets?wallet=b");
-    await press("Try again");
-    expect(await screen.findByText("Nothing has happened in this wallet yet.")).toBeVisible();
   });
 
   it("forgets a page behind the last one, but not the wallet", async () => {
@@ -380,6 +382,27 @@ describe("a transfer", () => {
     // Stands where the other button was, so the second click of a double click lands here.
     fireEvent.click(await screen.findByRole("button", { name: "New transfer" }), { detail: 2 });
     expect(screen.getByRole("heading", { name: "Transfer completed" })).toBeVisible();
+  });
+
+  it("says that the balances may be out of date until they could be loaded again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { server } = await visit("/wallets", {
+      [WALLETS]: [listOf(walletA, walletB), problem(429, "RATE_LIMITED")],
+      [TRANSFER]: json(posted, { status: 201 }),
+    });
+    await fillIn("25000");
+    await send();
+    await screen.findByText("Transfer completed");
+    await press("Close");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "These balances may be out of date. Detail from the server.",
+    );
+    server.on(WALLETS, listOf({ ...walletA, balance: 75_000 }, { ...walletB, balance: 25_000 }));
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Wallet A/ })).toHaveTextContent("Rp75.000");
   });
 
   it("goes on between the same wallets", async () => {

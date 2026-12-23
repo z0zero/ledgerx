@@ -4,7 +4,7 @@ import { ArrowRightLeft, Plus } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router";
 import { Kpi, KpiStrip } from "@/components/kpi-strip";
 import { PageHeader } from "@/components/page-header";
-import { EmptyState, ErrorState } from "@/components/states";
+import { EmptyState, ErrorState, OutdatedNotice } from "@/components/states";
 import { Unavailable } from "@/components/unavailable";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,14 +23,15 @@ import { useReducedMotion } from "@/lib/hooks/use-media-query";
 
 export function Component() {
   const { data, error, isFetching, refetch } = useQuery(walletsQuery());
-  const loadingError = error && <ErrorState {...describeError(error)} onRetry={() => void refetch()} />;
   return (
     <>
       <PageHeader title="Wallets" />
       {data ? (
-        <Workspace {...data} isRefreshing={isFetching} refreshError={loadingError} />
+        <Workspace {...data} isRefreshing={isFetching} refreshError={error} />
+      ) : error ? (
+        <ErrorState {...describeError(error)} onRetry={() => void refetch()} />
       ) : (
-        (loadingError ?? <WorkspaceSkeleton />)
+        <WorkspaceSkeleton />
       )}
     </>
   );
@@ -41,7 +42,7 @@ type OpenPanel = { kind: "new-wallet" } | { kind: "transfer" } | { kind: "add-fu
 interface WorkspaceProps extends Wallets {
   isRefreshing: boolean;
   /** Why the wallets may be out of date, if they could not be loaded again. */
-  refreshError: ReactNode;
+  refreshError: Error | null;
 }
 
 function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: WorkspaceProps) {
@@ -108,6 +109,13 @@ function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: Worksp
         )}
       </Summary>
 
+      {refreshError && (
+        <div role="alert" className="mb-5 px-inset">
+          <OutdatedNotice>
+            {`These balances may be out of date. ${describeError(refreshError).detail}`}
+          </OutdatedNotice>
+        </div>
+      )}
       {wallets.length === 0 ? (
         <EmptyState
           title="You have no wallets yet."
@@ -134,16 +142,13 @@ function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: Worksp
           onAddFunds={() => open({ kind: "add-funds", walletId: selected.id })}
         />
       ) : (
-        view.walletId &&
-        // The wallet may have been created a moment ago. Only a list that is up to date can tell that it does not exist.
-        (refreshError ? (
-          <div className="mt-12">{refreshError}</div>
-        ) : (
+        view.walletId && (
           <>
             <WalletHistorySkeleton />
-            {!isRefreshing && <Unavailable what="wallet" to={{ search: "" }} />}
+            {/* The wallet may have been created a moment ago. Only a list that is up to date can tell that it does not exist. */}
+            {!isRefreshing && !refreshError && <Unavailable what="wallet" to={{ search: "" }} />}
           </>
-        ))
+        )
       )}
 
       {panel?.kind === "new-wallet" && (

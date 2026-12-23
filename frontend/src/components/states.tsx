@@ -59,6 +59,16 @@ export function ErrorState({ title, detail, requestId, onRetry }: ErrorStateProp
   );
 }
 
+/** Next to content that stays although it could not be loaded again. */
+export function OutdatedNotice({ children }: { children: string }) {
+  return (
+    <p className="flex items-start gap-2.5 text-label text-danger">
+      <TriangleAlert aria-hidden className="mt-1 size-5 shrink-0" />
+      {children}
+    </p>
+  );
+}
+
 interface FullPageStateProps {
   title: string;
   detail: ReactNode;
