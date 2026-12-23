@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 @AnalyzeClasses(packagesOf = LedgerXApplication.class, importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 
+    private static final String ROOT = LedgerXApplication.class.getPackageName();
     private static final String[] MODULES_WITH_MONEY = {"..shared.money..", "..ledger..", "..wallet..", "..payment.."};
 
     private static final DescribedPredicate<JavaClass> FRACTIONAL_NUMBER = DescribedPredicate.describe(
@@ -58,6 +59,30 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule systemDependencies = moduleDependsOnlyOn("system", "shared");
 
+    /** It may use everything that it demonstrates. Nothing may depend on it, because it does not exist in other environments. */
+    @ArchTest
+    static final ArchRule sandboxDependencies = moduleDependsOnlyOn(
+            "sandbox", "shared", "workspace", "activity", "identity", "ledger", "wallet", "payment");
+
+    /** A new module needs a rule like those above. */
+    @ArchTest
+    static final ArchRule everyClassBelongsToAModuleWithARule = classes()
+            .that()
+            .doNotBelongToAnyOf(LedgerXApplication.class)
+            .should()
+            .resideInAnyPackage(Stream.of(
+                            "shared",
+                            "workspace",
+                            "activity",
+                            "identity",
+                            "ledger",
+                            "wallet",
+                            "payment",
+                            "system",
+                            "sandbox")
+                    .map(ArchitectureTest::packagesOf)
+                    .toArray(String[]::new));
+
     @ArchTest
     static final ArchRule modulesHaveNoCycles =
             slices().matching("io.github.z0zero.ledgerx.(*)..").should().beFreeOfCycles();
@@ -89,19 +114,26 @@ class ArchitectureTest {
             .areAssignableTo(Repository.class);
 
     @ArchTest
-    static final ArchRule entitiesStayInsideTheirModule =
-            classes().that().areAnnotatedWith(Entity.class).should().bePackagePrivate();
+    static final ArchRule persistenceStaysInsideItsModule = classes()
+            .that()
+            .areAnnotatedWith(Entity.class)
+            .or()
+            .areAssignableTo(Repository.class)
+            .should()
+            .bePackagePrivate();
 
     private static ArchRule moduleDependsOnlyOn(String module, String... allowedModules) {
-        String root = LedgerXApplication.class.getPackageName();
         String[] allowed = Stream.concat(Stream.of(module), Arrays.stream(allowedModules))
-                .map(name -> root + "." + name + "..")
+                .map(ArchitectureTest::packagesOf)
                 .toArray(String[]::new);
         return noClasses()
                 .that()
-                .resideInAPackage(root + "." + module + "..")
+                .resideInAPackage(packagesOf(module))
                 .should()
-                .dependOnClassesThat(resideInAPackage(root + "..").and(resideOutsideOfPackages(allowed)))
-                .allowEmptyShould(true);
+                .dependOnClassesThat(resideInAPackage(ROOT + "..").and(resideOutsideOfPackages(allowed)));
+    }
+
+    private static String packagesOf(String module) {
+        return ROOT + "." + module + "..";
     }
 }
