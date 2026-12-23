@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
 import { Providers } from "@/app/providers";
@@ -12,7 +12,11 @@ afterEach(cleanup);
 function Page() {
   const { resetSandbox } = useSession();
   const { data } = useQuery(walletsQuery());
-  return <button onClick={() => void resetSandbox()}>Reset {data?.wallets[0]?.name}</button>;
+  return (
+    <main tabIndex={-1}>
+      <button onClick={() => void resetSandbox()}>Reset {data?.wallets[0]?.name}</button>
+    </main>
+  );
 }
 
 it("gives a page its session, its data and a place for messages", async () => {
@@ -31,4 +35,5 @@ it("gives a page its session, its data and a place for messages", async () => {
   await userEvent.click(await screen.findByRole("button", { name: "Reset Wallet A" }));
 
   expect(await screen.findByText("The sandbox was reset")).toBeVisible();
+  await waitFor(() => expect(screen.getByRole("main")).toHaveFocus());
 });

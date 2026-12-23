@@ -51,7 +51,15 @@ export function ErrorState({ title, detail, requestId, onRetry }: ErrorStateProp
           )}
         </div>
       </div>
-      <Button variant="outline" size="compact" onClick={onRetry}>
+      <Button
+        variant="outline"
+        size="compact"
+        onClick={(event) => {
+          // The button disappears, and the keyboard needs a place to go on from.
+          event.currentTarget.closest<HTMLElement>("[tabindex='-1']")?.focus({ preventScroll: true });
+          onRetry();
+        }}
+      >
         <RefreshCw aria-hidden />
         Try again
       </Button>

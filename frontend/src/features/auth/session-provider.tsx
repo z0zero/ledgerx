@@ -52,6 +52,13 @@ export function SessionProvider({ openStartPage, children }: SessionProviderProp
     setIsStartingOver(false);
   }
 
+  // Everything that had the focus is gone after a reset.
+  useEffect(() => {
+    if (generation > 0 && !isStartingOver) {
+      document.querySelector("main")?.focus({ preventScroll: true });
+    }
+  }, [generation, isStartingOver]);
+
   const finishStart = useEffectEvent((start: Start) => {
     setDemoAvailable(start.demoAvailable);
     if (start.session) {
