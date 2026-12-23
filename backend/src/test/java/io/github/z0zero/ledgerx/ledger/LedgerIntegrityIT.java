@@ -209,6 +209,7 @@ class LedgerIntegrityIT extends IntegrationTest {
                     "truncate ledger_entry",
                     "update ledger_account set name = 'Renamed'",
                     "delete from ledger_account",
+                    "insert into ledger_entry (id) overriding system value values (1)",
                     "alter table ledger_entry disable trigger all",
                     "create table shadow (id int)",
                     "create temporary table ledger_entry (id int)"
