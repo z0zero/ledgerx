@@ -107,7 +107,7 @@ function JournalGroup({ transaction, isOpen, link }: JournalGroupProps) {
           <Link
             {...link}
             aria-current={isOpen || undefined}
-            className="truncate font-medium outline-indigo after:absolute after:inset-0 after:-outline-offset-2 focus-visible:outline-none focus-visible:after:outline-2"
+            className="font-medium outline-indigo after:absolute after:inset-0 after:-outline-offset-2 focus-visible:outline-none focus-visible:after:outline-2"
           >
             {transactionName(type)}
           </Link>
@@ -155,7 +155,7 @@ function AccountCell({ name, isDestination = false }: { name?: string; isDestina
           strokeWidth={1.75}
         />
       )}
-      <span className="truncate">{name}</span>
+      <span className="line-clamp-2 wrap-anywhere">{name}</span>
     </td>
   );
 }

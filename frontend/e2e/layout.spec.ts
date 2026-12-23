@@ -77,7 +77,20 @@ async function overlapsIn(element: Locator) {
   });
 }
 
-test("the largest amounts stay in their columns", async ({ page, isMobile }) => {
+/** Texts that end early, because there is no room for the rest. */
+async function cutOffIn(rows: Locator) {
+  return rows.evaluateAll((elements) =>
+    elements
+      .filter((element) => element.children.length === 0 && element.clientWidth > 1)
+      .filter(
+        ({ scrollWidth, clientWidth, scrollHeight, clientHeight }) =>
+          scrollWidth > clientWidth + 1 || scrollHeight > clientHeight + 1,
+      )
+      .map(({ textContent }) => textContent),
+  );
+}
+
+test("the largest amounts stay in their columns and leave room for the names", async ({ page, isMobile }) => {
   test.skip(isMobile, "The widths are set here, one browser is enough.");
   await visit(page, "/wallets");
   await page.getByRole("button", { name: "Add funds to Wallet A" }).click();
@@ -93,6 +106,7 @@ test("the largest amounts stay in their columns", async ({ page, isMobile }) => 
     await page.setViewportSize({ width, height: 900 });
     await test.step(`at ${width} px`, async () => {
       expect(await overlapsIn(journal)).toEqual([]);
+      expect(await cutOffIn(journal.locator("tbody *"))).toEqual([]);
       await expectNoHorizontalScrolling(page);
     });
   }
@@ -102,6 +116,7 @@ test("the largest amounts stay in their columns", async ({ page, isMobile }) => 
     await page.setViewportSize({ width, height: 900 });
     await test.step(`next to the inspector at ${width} px`, async () => {
       expect(await overlapsIn(journal)).toEqual([]);
+      expect(await cutOffIn(journal.locator("tbody *"))).toEqual([]);
       await expectNoHorizontalScrolling(page);
     });
   }
