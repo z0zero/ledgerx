@@ -4,19 +4,19 @@ import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPac
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideOutsideOfPackages;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
-import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noCodeUnits;
-import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMembers;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import com.tngtech.archunit.base.DescribedPredicate;
-import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import jakarta.persistence.Entity;
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.List;
 import java.util.stream.Stream;
 import org.springframework.data.repository.Repository;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,10 +28,8 @@ class ArchitectureTest {
     private static final String ROOT = LedgerXApplication.class.getPackageName();
     private static final String[] MODULES_WITH_MONEY = {"..shared.money..", "..ledger..", "..wallet..", "..payment.."};
 
-    private static final DescribedPredicate<JavaClass> FRACTIONAL_NUMBER = DescribedPredicate.describe(
-            "a floating point or decimal number",
-            type -> Stream.of(double.class, Double.class, float.class, Float.class, BigDecimal.class)
-                    .anyMatch(type::isEquivalentTo));
+    private static final List<Class<?>> FRACTIONAL_NUMBERS =
+            List.of(double.class, Double.class, float.class, Float.class, BigDecimal.class);
 
     @ArchTest
     static final ArchRule sharedKnowsNoOtherModule = moduleDependsOnlyOn("shared");
@@ -87,23 +85,16 @@ class ArchitectureTest {
     static final ArchRule modulesHaveNoCycles =
             slices().matching("io.github.z0zero.ledgerx.(*)..").should().beFreeOfCycles();
 
+    /** In fields, parameters and return values, and also inside of arrays and collections. */
     @ArchTest
-    static final ArchRule moneyIsNotStoredInFractionalNumbers = noFields()
+    static final ArchRule moneyIsNeverFractional = noMembers()
             .that()
             .areDeclaredInClassesThat()
             .resideInAnyPackage(MODULES_WITH_MONEY)
-            .should()
-            .haveRawType(FRACTIONAL_NUMBER);
-
-    @ArchTest
-    static final ArchRule moneyIsNotPassedOnInFractionalNumbers = noCodeUnits()
-            .that()
-            .areDeclaredInClassesThat()
-            .resideInAnyPackage(MODULES_WITH_MONEY)
-            .should()
-            .haveRawReturnType(FRACTIONAL_NUMBER)
-            .orShould()
-            .haveRawParameterTypes(DescribedPredicate.anyElementThat(FRACTIONAL_NUMBER));
+            .should(ArchCondition.from(DescribedPredicate.describe(
+                    "use floating point or decimal numbers",
+                    member -> member.getAllInvolvedRawTypes().stream()
+                            .anyMatch(type -> FRACTIONAL_NUMBERS.stream().anyMatch(type::isEquivalentTo)))));
 
     @ArchTest
     static final ArchRule controllersDoNotUseRepositories = noClasses()
