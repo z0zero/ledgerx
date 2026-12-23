@@ -29,6 +29,12 @@ export function hasCode(error: unknown, code: ErrorCode) {
   return error instanceof ApiError && error.problem.code === code;
 }
 
+/** Whether the backend had plenty of time and still said nothing. */
+export function hasTimedOut(error: unknown) {
+  const cause = error instanceof BackendUnreachableError && error.cause;
+  return cause instanceof DOMException && cause.name === "TimeoutError";
+}
+
 /** What to tell the user about a failed request. */
 export function describeError(error: unknown): { title: string; detail: string; requestId?: string } {
   if (error instanceof ApiError) {
@@ -149,7 +155,7 @@ const PATIENCE_MS = 30_000;
  */
 export async function fetchInTime(input: string | Request, signal: AbortSignal, limit = PATIENCE_MS) {
   const patience = new AbortController();
-  const timer = setTimeout(() => patience.abort(), limit);
+  const timer = setTimeout(() => patience.abort(new DOMException("No answer", "TimeoutError")), limit);
   try {
     const response = await fetch(input, { signal: AbortSignal.any([signal, patience.signal]) });
     await response.clone().arrayBuffer();

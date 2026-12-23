@@ -1,13 +1,16 @@
 import { QueryClient, type QueryState } from "@tanstack/react-query";
-import { ApiError, retryDelay } from "@/lib/api/client";
+import { ApiError, hasTimedOut, retryDelay } from "@/lib/api/client";
 
 const MAX_RETRIES = 2;
 const OUTDATED_INTERVAL = 5_000;
 
-/** The same request gets the same answer again when the server refused it (4xx), so only other failures are repeated. */
+/**
+ * The same request gets the same answer again when the server refused it (4xx), so only other failures are repeated. After a
+ * long silence it is time to say so first.
+ */
 function shouldRetry(failures: number, error: Error) {
   const refused = error instanceof ApiError && error.problem.status < 500;
-  return !refused && failures < MAX_RETRIES;
+  return !refused && !hasTimedOut(error) && failures < MAX_RETRIES;
 }
 
 /**

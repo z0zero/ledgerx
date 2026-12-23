@@ -166,6 +166,23 @@ describe("a failed query", () => {
     expect(server.requests).toHaveLength(3);
   });
 
+  it("is known as failed after a long silence, before anybody waits for the next one", async () => {
+    const wallets = json({ wallets: [], totalBalance: 0 });
+    const server = scriptFetch({ "GET /api/v1/wallets": [wallets, heldBack(wallets).reply, wallets] });
+    const page = await show(walletsQuery());
+
+    void queryClient.invalidateQueries();
+    await wait(29_999);
+    expect(page.result.status).toBe("success");
+    await wait(1);
+    expect(page.result.status).toBe("error");
+    expect(page.result.data).toBeDefined();
+
+    await wait(5_000);
+    expect(page.result.status).toBe("success");
+    expect(server.requests).toHaveLength(3);
+  });
+
   it("is repeated when the server says so", async () => {
     const busy = problem(503, "TEMPORARILY_UNAVAILABLE", { headers: { "Retry-After": "4" } });
     const server = scriptFetch({ "GET /api/v1/wallets": [busy, json({ wallets: [], totalBalance: 0 })] });
