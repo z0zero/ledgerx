@@ -94,6 +94,45 @@ class LedgerIntegrityIT extends IntegrationTest {
             });
         }
 
+        /** Both entries and all balances are right, but the wallets together would gain or lose money. */
+        @Test
+        void rejectsATransferThatChangesTheSumOfAllWallets() {
+            UUID fundingSource = fundingSource();
+
+            assertRejected("do not fit its type TRANSFER", () -> {
+                ledger.insertTransaction(transactionId, 10, fundingSource, source);
+                ledger.insertEntry(transactionId, fundingSource, "DEBIT", 10, 110);
+                ledger.insertEntry(transactionId, source, "CREDIT", 10, 110);
+                ledger.setBalance(fundingSource, 110);
+                ledger.setBalance(source, 110);
+            });
+            assertRejected("do not fit its type TRANSFER", () -> {
+                ledger.insertTransaction(transactionId, 10, source, fundingSource);
+                ledger.insertEntry(transactionId, source, "DEBIT", 10, 90);
+                ledger.insertEntry(transactionId, fundingSource, "CREDIT", 10, 90);
+                ledger.setBalance(source, 90);
+                ledger.setBalance(fundingSource, 90);
+            });
+        }
+
+        @Test
+        void rejectsATopUpFromAWallet() {
+            assertRejected("do not fit its type TOP_UP", () -> {
+                ledger.insertTransaction(transactionId, TransactionType.TOP_UP, 10, source, destination);
+                ledger.insertEntry(transactionId, source, "DEBIT", 10, 90);
+                ledger.insertEntry(transactionId, destination, "CREDIT", 10, 10);
+                ledger.setBalance(source, 90);
+                ledger.setBalance(destination, 10);
+            });
+        }
+
+        private UUID fundingSource() {
+            return jdbc.sql("select id from ledger_account where workspace_id = :id and kind = 'FUNDING_SOURCE'")
+                    .param("id", user.workspaceId())
+                    .query(UUID.class)
+                    .single();
+        }
+
         @Test
         void rejectsAccountsOfAnotherWorkspace() {
             UUID foreignWallet = newUser().openWallet("Foreign");

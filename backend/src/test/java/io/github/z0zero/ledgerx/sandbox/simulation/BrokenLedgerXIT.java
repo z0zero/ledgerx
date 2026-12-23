@@ -215,11 +215,11 @@ class BrokenLedgerXIT extends SimulationIntegrationTest {
 
     @Test
     void noticesThatMoneyArrivesInTheWrongPlace() {
+        UUID wrongWallet = user.openWallet("Wrong wallet");
         sabotage.replace("postingEngine.post", call -> {
             PostingCommand command = (PostingCommand) call.getArguments()[0];
             if (command.type() == TransactionType.TRANSFER) {
-                UUID wrongAccount = accounts.fundingSource(command.workspaceId());
-                call.getArguments()[0] = alter(command, command.transactionId(), wrongAccount, command.amount());
+                call.getArguments()[0] = alter(command, command.transactionId(), wrongWallet, command.amount());
             }
             return call.proceed();
         });
@@ -376,17 +376,23 @@ class BrokenLedgerXIT extends SimulationIntegrationTest {
                 entries);
     }
 
+    /** Declines a transfer from this wallet to another one of the same owner, which nobody has asked for. */
     private void recordDecline(UUID walletId, String requestId) {
         jdbc.sql("""
+                        with destination as (
+                            insert into ledger_account (id, workspace_id, kind, name, currency, balance, created_at)
+                            select gen_random_uuid(), workspace_id, 'WALLET', 'For ' || :requestId, 'IDR', 0, now()
+                              from ledger_account
+                             where id = :walletId
+                            returning id
+                        )
                         insert into ledger_transaction
                                (id, workspace_id, type, status, decline_reason, amount, currency, debit_account_id,
                                 credit_account_id, available_balance, initiated_by, request_id, created_at)
                         select gen_random_uuid(), wallet.workspace_id, 'TRANSFER', 'DECLINED', 'INSUFFICIENT_FUNDS',
-                               wallet.balance + 1, 'IDR', wallet.id, funding.id, wallet.balance, owner_id, :requestId, now()
-                          from ledger_account wallet
+                               wallet.balance + 1, 'IDR', wallet.id, destination.id, wallet.balance, owner_id, :requestId, now()
+                          from destination, ledger_account wallet
                           join workspace on workspace.id = wallet.workspace_id
-                          join ledger_account funding
-                            on funding.workspace_id = wallet.workspace_id and funding.kind = 'FUNDING_SOURCE'
                          where wallet.id = :walletId
                         """).param("walletId", walletId).param("requestId", requestId).update();
     }

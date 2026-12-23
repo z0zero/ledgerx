@@ -68,7 +68,26 @@ BEGIN
 END
 $$;
 
--- 3. The stored balance of an account equals the running balance of its latest entry.
+-- 3. Money enters only from the funding source, by a top-up. A transfer connects two wallets, so it never changes their sum.
+CREATE FUNCTION assert_accounts_fit_type(movement ledger_transaction) RETURNS void
+    LANGUAGE plpgsql AS
+$$
+DECLARE
+    debited_kind  varchar(24);
+    credited_kind varchar(24);
+BEGIN
+    SELECT kind INTO STRICT debited_kind FROM ledger_account WHERE id = movement.debit_account_id;
+    SELECT kind INTO STRICT credited_kind FROM ledger_account WHERE id = movement.credit_account_id;
+
+    IF credited_kind <> 'WALLET'
+        OR debited_kind <> (CASE movement.type WHEN 'TOP_UP' THEN 'FUNDING_SOURCE' ELSE 'WALLET' END) THEN
+        RAISE EXCEPTION 'The accounts of transaction % do not fit its type %', movement.id, movement.type
+            USING ERRCODE = 'check_violation';
+    END IF;
+END
+$$;
+
+-- 4. The stored balance of an account equals the running balance of its latest entry.
 CREATE FUNCTION assert_balance_matches_entries(checked_account_id uuid) RETURNS void
     LANGUAGE plpgsql AS
 $$
@@ -86,7 +105,7 @@ BEGIN
 END
 $$;
 
--- 4. Every entry continues the running balance of the entry before it and is continued by the entry after it. Together with (3)
+-- 5. Every entry continues the running balance of the entry before it and is continued by the entry after it. Together with (4)
 --    this means, by induction, that a stored balance is always the sum of its entries, without re-reading the whole history on
 --    every commit.
 CREATE FUNCTION balance_change(account_kind varchar, direction varchar, amount bigint) RETURNS bigint
@@ -135,6 +154,7 @@ $$
 BEGIN
     PERFORM assert_read_committed();
     PERFORM assert_transaction_is_balanced(NEW.id);
+    PERFORM assert_accounts_fit_type(NEW);
     RETURN NULL;
 END
 $$;

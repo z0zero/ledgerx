@@ -8,14 +8,19 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 record RawLedger(JdbcClient jdbc, ApiUser user) {
 
     void insertTransaction(UUID id, long amount, UUID debitAccount, UUID creditAccount) {
+        insertTransaction(id, TransactionType.TRANSFER, amount, debitAccount, creditAccount);
+    }
+
+    void insertTransaction(UUID id, TransactionType type, long amount, UUID debitAccount, UUID creditAccount) {
         jdbc.sql("""
                         insert into ledger_transaction
                                (id, workspace_id, type, status, amount, currency, debit_account_id, credit_account_id,
                                 initiated_by, request_id, created_at)
-                        values (:id, :workspace, 'TRANSFER', 'POSTED', :amount, 'IDR', :debit, :credit, :user, 'req_test', now())
+                        values (:id, :workspace, :type, 'POSTED', :amount, 'IDR', :debit, :credit, :user, 'req_test', now())
                         """)
                 .param("id", id)
                 .param("workspace", user.workspaceId())
+                .param("type", type.name())
                 .param("amount", amount)
                 .param("debit", debitAccount)
                 .param("credit", creditAccount)
