@@ -114,14 +114,13 @@ interface WalletSelectProps {
 }
 
 function WalletSelect({ label, wallets, value, disabled, onChange, error }: WalletSelectProps) {
+  const chosen = wallets.find(({ id }) => id === value);
   return (
     <FormField label={label} error={error}>
       {(ids) => (
-        <Select value={value} disabled={disabled} onValueChange={onChange}>
+        <Select value={chosen?.id ?? ""} disabled={disabled} onValueChange={onChange}>
           <SelectTrigger {...ids}>
-            <SelectValue placeholder="Choose a wallet">
-              {wallets.find(({ id }) => id === value)?.name}
-            </SelectValue>
+            <SelectValue placeholder="Choose a wallet">{chosen?.name}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {wallets.map(({ id, name, balance }) => (

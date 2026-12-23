@@ -152,6 +152,14 @@ describe("every write outdates exactly what it changes", () => {
     expect(outdated()).toEqual([]);
   });
 
+  it("a transfer to a wallet that is gone, because the page should not have offered it", async () => {
+    scriptFetch({ "POST /api/v1/transfers": problem(404, "WALLET_NOT_FOUND") });
+
+    await expect(mount(useTransfer)(TRANSFER)).resolves.toBeInstanceOf(ApiError);
+
+    expect(outdated()).toEqual(TRANSFER_AFFECTS);
+  });
+
   it("a declined transfer, because it is part of the history", async () => {
     scriptFetch({ "POST /api/v1/transfers": declined });
 

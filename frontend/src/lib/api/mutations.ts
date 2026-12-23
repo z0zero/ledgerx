@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, ApiError, read, retryDelay } from "@/lib/api/client";
+import { api, ApiError, hasCode, read, retryDelay } from "@/lib/api/client";
 import { createSubmitter, isOutcomeUnknown } from "@/lib/api/idempotency";
 import { queryKeys } from "@/lib/api/queries";
 import type {
@@ -163,9 +163,12 @@ function movedMoneyOf(...walletIds: Uuid[]): QueryKey[] {
   ];
 }
 
-/** Does nothing after a clear refusal, because then nothing has changed. */
+/**
+ * Does nothing after a clear refusal, because then nothing has changed. The exception is a wallet that does not exist any more:
+ * the page has offered it, so the page is out of date.
+ */
 function refreshAfter(error: Error | null, queryClient: QueryClient, keys: QueryKey[]) {
-  if (error && !isOutcomeUnknown(error)) {
+  if (error && !isOutcomeUnknown(error) && !hasCode(error, "WALLET_NOT_FOUND")) {
     return;
   }
   for (const queryKey of keys) {

@@ -274,6 +274,20 @@ describe("the history", () => {
   });
 });
 
+it("shows the wallets that are left when the one to be funded is gone", async () => {
+  await visit("/wallets", {
+    [WALLETS]: [listOf(walletA), listOf(walletB)],
+    [HISTORY_B]: historyOf(topUp),
+    [TOP_UP_A]: problem(404, "WALLET_NOT_FOUND"),
+  });
+  await press("Add funds to Wallet A");
+
+  await userEvent.type(amount(), "50000{Enter}");
+
+  await waitFor(() => expect(history("Wallet B")).toBeVisible());
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
 it("leads a new user to a first wallet and then to its funds", async () => {
   const { address } = await visit("/wallets", {
     [WALLETS]: [listOf(), listOf(walletB)],
@@ -366,6 +380,24 @@ describe("a transfer", () => {
     await userEvent.type(amount(), "{Backspace}");
     expect(amount()).toHaveValue("2.500");
     expect(panel("Transfer").getByRole("button", { name: "Cancel" })).toBeVisible();
+  });
+
+  it("to a wallet that is gone can be sent to another one", async () => {
+    const { server } = await visit("/wallets", {
+      [WALLETS]: [listOf(walletA, walletB), listOf(walletA, { ...walletB, id: "c", name: "Wallet C" })],
+      [TRANSFER]: [problem(404, "WALLET_NOT_FOUND"), json(posted, { status: 201 })],
+    });
+    await fillIn("25000");
+    await send();
+
+    const destination = screen.getByRole("combobox", { name: "To" });
+    await waitFor(() => expect(destination).toHaveTextContent("Choose a wallet"));
+    await userEvent.click(destination);
+    await userEvent.click(screen.getByRole("option", { name: /Wallet C/ }));
+    await send();
+
+    expect(await screen.findByText("Transfer completed")).toBeVisible();
+    await expect(server.callsOf(TRANSFER)[1]?.json()).resolves.toMatchObject({ destinationWalletId: "c" });
   });
 
   it("keeps its key until the outcome is known, even if the panel was closed", async () => {

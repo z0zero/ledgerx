@@ -58,7 +58,7 @@ function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: Worksp
   const transfer = useTransfer();
   // The answer belongs to the panel that asked for it. Until it is there, no other panel may take its place.
   const isPaying = topUp.isPending || transfer.isPending;
-  const funded = panel?.kind === "add-funds" && wallets.find(({ id }) => id === panel.walletId);
+  const funded = panel?.kind === "add-funds" ? wallets.find(({ id }) => id === panel.walletId) : undefined;
 
   function open(next: OpenPanel) {
     if (isPaying) {
@@ -157,6 +157,7 @@ function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: Worksp
         <TransferPanel wallets={wallets} source={selected} transfer={transfer} onClose={close} />
       )}
       {funded && <AddFundsPanel key={funded.id} wallet={funded} topUp={topUp} onClose={close} />}
+      {panel?.kind === "add-funds" && !funded && <Unavailable what="wallet" to={{ search: "" }} />}
     </>
   );
 }
