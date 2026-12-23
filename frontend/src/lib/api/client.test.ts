@@ -125,9 +125,22 @@ describe("failures", () => {
     expect(describeError(error)).toMatchObject({ title: "LedgerX is not responding" });
   });
 
-  it("stops waiting for a backend that says nothing at all", async () => {
+  const startOfAnAnswer: Reply = ({ signal }) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"wallets":['));
+          signal.addEventListener("abort", () => controller.error(signal.reason));
+        },
+      }),
+    );
+
+  it.each<[string, Reply]>([
+    ["an answer that never comes", heldBack(json({ wallets: [], totalBalance: 0 })).reply],
+    ["the rest of an answer", startOfAnAnswer],
+  ])("stops waiting for %s and ends the request", async (_, reply) => {
     vi.useFakeTimers();
-    scriptFetch({ [WALLETS]: heldBack(json({ wallets: [], totalBalance: 0 })).reply });
+    const server = scriptFetch({ [WALLETS]: reply });
     const outcome = vi.fn();
 
     void getWallets().catch(outcome);
@@ -136,6 +149,7 @@ describe("failures", () => {
     await vi.advanceTimersByTimeAsync(1);
 
     expect(outcome).toHaveBeenCalledWith(expect.any(BackendUnreachableError));
+    expect(server.requests[0]?.signal.aborted).toBe(true);
   });
 
   it("does not blame the backend for a cancelled request", async () => {

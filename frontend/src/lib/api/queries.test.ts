@@ -229,6 +229,18 @@ describe("the health check", () => {
     expect(page.result.data).toBe("online");
     expect(server.requests).toHaveLength(3);
   });
+
+  it("does not take an old answer for the state of a backend that says nothing", async () => {
+    const silence = heldBack(json({ status: "UP" }));
+    scriptFetch({ "GET /actuator/health": [json({ status: "UP" }), silence.reply] });
+
+    const page = await show(healthQuery());
+    await wait(15_000);
+    expect(page.result.data).toBe("online");
+    await wait(15_000);
+
+    expect(page.result.data).toBe("offline");
+  });
 });
 
 describe("polling", () => {

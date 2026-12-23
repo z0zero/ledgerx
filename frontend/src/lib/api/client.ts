@@ -57,10 +57,8 @@ export const api = createClient<paths>({ baseUrl: window.location.origin, fetch:
 /** The body of a successful answer. All other answers are thrown as {@link ApiError}. */
 export async function read<T>(call: Promise<{ data?: T }>) {
   const { data } = await call.catch((error: unknown) => {
-    // The body is parsed after the status line looked fine. If it is cut off or not JSON, there is no answer.
-    throw error instanceof SyntaxError || error instanceof TypeError
-      ? new BackendUnreachableError(error)
-      : error;
+    // The body is parsed after the status line looked fine. If it is not JSON, something else has answered.
+    throw error instanceof SyntaxError ? new BackendUnreachableError(error) : error;
   });
   if (data === undefined) {
     throw new BackendUnreachableError();
@@ -131,19 +129,8 @@ function withToken(request: Request, session: Session) {
   return request;
 }
 
-/** The backend takes less for everything it does. On a connection that has died, nothing would happen for minutes. */
-const PATIENCE_MS = 30_000;
-
-function inTime(answer: Promise<Response>) {
-  let timer: ReturnType<typeof setTimeout>;
-  const limit = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error("No answer in time")), PATIENCE_MS);
-  });
-  return Promise.race([answer, limit]).finally(() => clearTimeout(timer));
-}
-
 async function send(request: Request) {
-  const response = await inTime(fetch(request)).catch((cause: unknown) => {
+  const response = await fetchInTime(request, request.signal).catch((cause: unknown) => {
     throw request.signal.aborted ? cause : new BackendUnreachableError(cause);
   });
   if (response.ok) {
@@ -151,6 +138,25 @@ async function send(request: Request) {
   }
   const body: unknown = await response.json().catch(() => undefined);
   throw isProblem(body) ? new ApiError(body, retryAfterMs(response)) : new BackendUnreachableError();
+}
+
+/** Longer than the backend normally takes for anything it does. */
+const PATIENCE_MS = 30_000;
+
+/**
+ * Waits for the whole answer, but not forever. On a connection that has died, nothing would happen for minutes. The request really
+ * ends then, because a browser opens only six connections to a server and the dead ones would soon occupy them all.
+ */
+export async function fetchInTime(input: string | Request, signal: AbortSignal, limit = PATIENCE_MS) {
+  const patience = new AbortController();
+  const timer = setTimeout(() => patience.abort(), limit);
+  try {
+    const response = await fetch(input, { signal: AbortSignal.any([signal, patience.signal]) });
+    await response.clone().arrayBuffer();
+    return response;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function isProblem(body: unknown): body is Problem {

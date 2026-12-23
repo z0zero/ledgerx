@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import { api, read } from "@/lib/api/client";
+import { api, fetchInTime, read } from "@/lib/api/client";
 import { untilUpToDate } from "@/lib/api/query-client";
 import type {
   ActivityItem,
@@ -192,7 +192,7 @@ export function healthQuery() {
 /** Outside of the API client: the health check is public and not part of the API, and `DOWN` arrives as HTTP 503. */
 async function checkHealth(signal: AbortSignal): Promise<ApiStatus> {
   try {
-    const response = await fetch("/actuator/health", { signal });
+    const response = await fetchInTime("/actuator/health", signal, HEALTH_INTERVAL);
     const health = (await response.json()) as { status?: string };
     return health.status === "UP" ? "online" : "offline";
   } catch {
