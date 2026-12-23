@@ -11,7 +11,7 @@ function Switch({ className, ...props }: ComponentProps<typeof SwitchPrimitive.R
       )}
       {...props}
     >
-      <SwitchPrimitive.Thumb className="block size-5 rounded-full bg-muted-foreground transition-transform duration-150 data-[state=checked]:translate-x-5 data-[state=checked]:bg-primary-foreground" />
+      <SwitchPrimitive.Thumb className="block size-5 rounded-full bg-muted-foreground transition-transform duration-150 data-[state=checked]:translate-x-5 data-[state=checked]:bg-primary-foreground forced-colors:bg-[CanvasText]" />
     </SwitchPrimitive.Root>
   );
 }

@@ -35,7 +35,7 @@ export function Sidebar({ user, actions }: SidebarProps) {
                 <NavLink
                   to={to}
                   end={to === "/"}
-                  className="flex h-12.5 items-center gap-6.5 rounded-control transition-colors duration-150 hover:bg-highlight/50 active:bg-highlight aria-[current=page]:bg-highlight max-lg:w-12.5 max-lg:justify-center lg:pl-5.25 touch:min-h-touch touch:min-w-touch"
+                  className="flex h-12.5 items-center gap-6.5 rounded-control transition-colors duration-150 hover:bg-highlight/50 active:bg-highlight aria-[current=page]:bg-highlight max-lg:w-12.5 max-lg:justify-center lg:pl-5.25 forced-colors:aria-[current=page]:outline touch:min-h-touch touch:min-w-touch"
                 >
                   <Icon aria-hidden className="size-7.5 shrink-0" strokeWidth={1.5} />
                   <span className="max-lg:sr-only">{label}</span>

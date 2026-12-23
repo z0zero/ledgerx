@@ -33,11 +33,11 @@ function TableBody({ className, ...props }: ComponentProps<"tbody">) {
 
 /*
  * The bar and the rounded end of a selected row reach into the margin of the table. Between columns they hang on the cells,
- * because not every browser can position something relative to a table row.
+ * because not every browser can position something relative to a table row. High contrast modes leave only the bar.
  */
 const selectedRow = cn(
   "bg-selected shadow-[--spacing(-1.5)_0_var(--indigo)] @xl:shadow-none @xl:*:relative",
-  "@xl:*:first:before:absolute @xl:*:first:before:-inset-y-px @xl:*:first:before:-left-1.5 @xl:*:first:before:w-1.5 @xl:*:first:before:rounded-l-control @xl:*:first:before:bg-indigo",
+  "@xl:*:first:before:absolute @xl:*:first:before:-inset-y-px @xl:*:first:before:-left-1.5 @xl:*:first:before:w-1.5 @xl:*:first:before:rounded-l-control @xl:*:first:before:bg-indigo @xl:*:first:before:forced-color-adjust-none",
   "@xl:*:last:after:absolute @xl:*:last:after:-inset-y-px @xl:*:last:after:-right-1.5 @xl:*:last:after:w-1.5 @xl:*:last:after:rounded-r-control @xl:*:last:after:bg-selected",
 );
 

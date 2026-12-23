@@ -19,7 +19,7 @@ const action = "ml-1 px-3 @xl:ml-6 @xl:px-4";
 /** The background and the bar reach into the margin and cover the lines, like the selected row of a table. */
 const selected = cn(
   "before:absolute before:-inset-x-1.5 before:-inset-y-px before:-z-10 before:rounded-control before:bg-selected",
-  "after:absolute after:-inset-y-px after:-left-1.5 after:w-1.25 after:rounded-l-control after:bg-indigo",
+  "after:absolute after:-inset-y-px after:-left-1.5 after:w-1.25 after:rounded-l-control after:bg-indigo after:forced-color-adjust-none",
 );
 
 const selectable =

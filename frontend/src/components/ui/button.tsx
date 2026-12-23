@@ -10,7 +10,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover",
+        primary:
+          "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover forced-colors:border",
         // Highlighted while the panel or menu it controls is open.
         outline:
           "border border-input bg-card hover:bg-field aria-expanded:border-link aria-expanded:text-link aria-expanded:inset-ring aria-expanded:inset-ring-link",

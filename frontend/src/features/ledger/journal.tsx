@@ -39,7 +39,7 @@ const detailsCell = cn(
 
 /** The marks of a selected row in other tables, around a whole group. */
 const openGroup =
-  "bg-selected before:absolute before:-inset-y-px before:-left-1.5 before:w-1.5 before:rounded-l-control before:bg-indigo after:absolute after:-inset-y-px after:-right-1.5 after:w-1.5 after:rounded-r-control after:bg-selected";
+  "bg-selected before:absolute before:-inset-y-px before:-left-1.5 before:w-1.5 before:rounded-l-control before:bg-indigo before:forced-color-adjust-none after:absolute after:-inset-y-px after:-right-1.5 after:w-1.5 after:rounded-r-control after:bg-selected";
 
 interface JournalProps {
   /** Undefined while they are loading. */

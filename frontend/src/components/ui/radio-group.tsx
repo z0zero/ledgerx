@@ -14,7 +14,7 @@ function RadioGroupItem({ className, children, ...props }: ComponentProps<typeof
         className="grid size-5.5 shrink-0 place-items-center rounded-full border border-input bg-field transition-colors duration-150 disabled:opacity-50 data-[state=checked]:border-primary data-[state=checked]:bg-primary"
         {...props}
       >
-        <RadioGroupPrimitive.Indicator className="size-2.25 rounded-full bg-primary-foreground" />
+        <RadioGroupPrimitive.Indicator className="size-2.25 rounded-full bg-primary-foreground forced-colors:bg-[CanvasText]" />
       </RadioGroupPrimitive.Item>
       {children}
     </label>
