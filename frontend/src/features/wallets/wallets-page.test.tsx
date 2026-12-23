@@ -473,7 +473,10 @@ describe("a transfer", () => {
     await waitFor(() => expect(amount()).toHaveAccessibleDescription("Detail from the server."));
     await userEvent.type(amount(), "{Backspace}");
     expect(amount()).toHaveValue("2.500");
-    expect(panel("Transfer").getByRole("button", { name: "Cancel" })).toBeVisible();
+    // It is clear what became of it, so it is not offered again.
+    await press("Cancel");
+    await press("Transfer");
+    expect(amount()).toHaveValue("");
   });
 
   it("to a wallet that is gone can be sent to another one", async () => {
@@ -594,6 +597,10 @@ describe("a transfer", () => {
     await press("Transfer");
     await press("Try again");
     await waitFor(() => expect(server.callsOf(TRANSFER)).toHaveLength(2));
+    // Nobody knows yet whether this attempt gets an answer, so the form does not change.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await press("New transfer");
+    expect(amount()).toHaveValue("25.000");
     older.release();
     newer.release();
     await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
