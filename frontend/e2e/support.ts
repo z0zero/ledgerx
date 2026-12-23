@@ -1,9 +1,15 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-/** Opens the application as somebody who has never been here before and waits until the page itself is there. */
+/**
+ * Opens the application as somebody who has never been here before and waits until the page itself is there. That can take a
+ * moment: all tests together start more demo sessions than one address gets at once, and LedgerX waits for its turn.
+ */
 export async function visit(page: Page, path = "/") {
   await page.goto(path);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(?!Starting LedgerX)/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    /^(?!Starting LedgerX|Too many visitors)/,
+    { timeout: 20_000 },
+  );
 }
 
 /** The sidebar on wide screens, the tab bar on phones. */

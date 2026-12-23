@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { loseNextAnswer } from "./stubbed-answers";
 import { choose, panel, valueOf, visit } from "./support";
 
 test("open a wallet, add funds, transfer, and see an overdraft declined", async ({ page }) => {
@@ -59,6 +60,27 @@ test("a double click sends one transfer and leaves its result on the screen", as
   await expect(transfer.getByText("Transfer completed")).toBeVisible();
   await transfer.getByRole("button", { name: "New transfer" }).click();
   await expect(transfer.getByRole("textbox", { name: "Amount" })).toHaveValue("");
+});
+
+test("a transfer whose answer got lost can be sent again, and the money moves once", async ({ page }) => {
+  await loseNextAnswer(page, "**/api/v1/transfers");
+  await visit(page, "/wallets");
+  await page.getByRole("button", { name: "Transfer", exact: true }).click();
+  const transfer = panel(page, "Transfer");
+  await transfer.getByRole("textbox", { name: "Amount" }).fill("25000");
+  await transfer.getByRole("button", { name: "Transfer", exact: true }).click();
+
+  await expect(transfer.getByRole("alert")).toContainText("the money cannot move twice");
+  // The promise holds for this transfer, not for another one.
+  await expect(transfer.getByRole("textbox", { name: "Amount" })).not.toBeEditable();
+  await transfer.getByRole("button", { name: "Try again" }).click();
+
+  await expect(transfer.getByText("Transfer completed")).toBeVisible();
+  await transfer.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("link", { name: /Wallet A/ })).toContainText("Rp75.000");
+  await expect(page.getByRole("link", { name: /Wallet B/ })).toContainText("Rp25.000");
+  const history = page.getByRole("table", { name: /Wallet A/ });
+  await expect(history.getByRole("row", { name: /To Wallet B/ })).toHaveCount(1);
 });
 
 test("a wallet name can be used only once", async ({ page }) => {

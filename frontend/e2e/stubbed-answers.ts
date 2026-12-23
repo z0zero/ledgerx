@@ -44,6 +44,18 @@ export async function withholdAnswer(page: Page, url: string) {
   return release;
 }
 
+/** The real backend does its work, but the connection breaks before anybody hears about it. */
+export async function loseNextAnswer(page: Page, url: string) {
+  await page.route(
+    url,
+    async (route) => {
+      await route.fetch();
+      await route.abort("connectionreset");
+    },
+    { times: 1 },
+  );
+}
+
 /** As if somebody had changed the balance of Wallet A in the database. */
 export async function reportTamperedBalance(page: Page) {
   await changeAnswer(page, "**/api/v1/ledger/reconciliation", (report) => {

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
-import { panel, visit } from "./support";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { navigateTo, panel, visit } from "./support";
 
 const pages = ["/", "/wallets", "/playground", "/ledger", "/system", "/sign-in", "/register"];
 
@@ -34,6 +34,76 @@ test("no page scrolls sideways at any common width", async ({ page, isMobile }) 
       await page.setViewportSize({ width, height: 900 });
       await test.step(`${path} at ${width} px`, () => expectNoHorizontalScrolling(page));
     }
+  }
+});
+
+/** Texts that are printed over each other. */
+async function overlapsIn(element: Locator) {
+  return element.evaluate((root) => {
+    /** Every line of a text, without what the elements around it cut off. */
+    function linesOf(node: Node) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return Array.from(range.getClientRects(), ({ left, right, top, bottom }) => {
+        for (let parent = node.parentElement; parent && parent !== root; parent = parent.parentElement) {
+          if (getComputedStyle(parent).overflow !== "visible") {
+            const box = parent.getBoundingClientRect();
+            [left, right] = [Math.max(left, box.left), Math.min(right, box.right)];
+            [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)];
+          }
+        }
+        return { node, left, right, top, bottom };
+      });
+    }
+
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const lines: ReturnType<typeof linesOf> = [];
+    while (walker.nextNode()) {
+      lines.push(...linesOf(walker.currentNode));
+    }
+    // Text for screen readers takes one pixel.
+    const visible = lines.filter(({ left, right }) => right - left > 1);
+    return visible.flatMap((one, index) =>
+      visible
+        .slice(index + 1)
+        .filter(
+          (other) =>
+            other.node !== one.node &&
+            Math.min(one.right, other.right) - Math.max(one.left, other.left) > 1 &&
+            Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > (one.bottom - one.top) / 2,
+        )
+        .map((other) => `${one.node.textContent} | ${other.node.textContent}`),
+    );
+  });
+}
+
+test("the largest amounts stay in their columns", async ({ page, isMobile }) => {
+  test.skip(isMobile, "The widths are set here, one browser is enough.");
+  await visit(page, "/wallets");
+  await page.getByRole("button", { name: "Add funds to Wallet A" }).click();
+  const funding = panel(page, "Add funds");
+  await funding.getByRole("textbox", { name: "Amount" }).fill("1000000000");
+  await funding.getByRole("button", { name: "Add funds" }).click();
+  await expect(funding.getByText("Funds added")).toBeVisible();
+  await navigateTo(page, "Ledger");
+  const journal = page.getByRole("table", { name: "Journal" });
+  await expect(journal).toContainText("Rp1.000.100.000");
+
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await test.step(`at ${width} px`, async () => {
+      expect(await overlapsIn(journal)).toEqual([]);
+      await expectNoHorizontalScrolling(page);
+    });
+  }
+  await journal.getByRole("link", { name: "Sandbox funding" }).first().click();
+  await expect(page.getByRole("complementary", { name: "Sandbox funding" })).toBeVisible();
+  for (const width of [1440, 1280, 1200]) {
+    await page.setViewportSize({ width, height: 900 });
+    await test.step(`next to the inspector at ${width} px`, async () => {
+      expect(await overlapsIn(journal)).toEqual([]);
+      await expectNoHorizontalScrolling(page);
+    });
   }
 });
 
