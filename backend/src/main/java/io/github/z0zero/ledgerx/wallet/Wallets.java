@@ -37,7 +37,7 @@ public class Wallets {
     /** The lock on the workspace makes both checks reliable under concurrent requests. */
     public Wallet create(UUID userId, String name) {
         UUID workspaceId = workspaces.lockActive(userId);
-        if (wallets.existsByWorkspaceIdAndPurposeAndNameIgnoreCase(workspaceId, Purpose.STANDARD, name)) {
+        if (wallets.isNameTaken(workspaceId, Purpose.STANDARD, name)) {
             throw new ApiException(ErrorCode.WALLET_NAME_TAKEN, "You already have a wallet named " + name + ".");
         }
         if (wallets.countByWorkspaceIdAndPurpose(workspaceId, Purpose.STANDARD) >= MAX_WALLETS) {

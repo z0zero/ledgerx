@@ -62,6 +62,13 @@ class WalletsIT extends IntegrationTest {
     }
 
     @Test
+    void theKelvinSignIsTheLetterKToTheDatabaseAndToTheApplication() {
+        user.openWallet("k");
+
+        assertThat(codeOf(user.post(WALLETS, Map.of("name", "\u212A")))).isEqualTo(ErrorCode.WALLET_NAME_TAKEN.name());
+    }
+
+    @Test
     void validatesNames() {
         assertThat(codeOf(user.post(WALLETS, Map.of("name", "   ")))).isEqualTo(ErrorCode.VALIDATION_FAILED.name());
         assertThat(codeOf(user.post(WALLETS, Map.of()))).isEqualTo(ErrorCode.VALIDATION_FAILED.name());
