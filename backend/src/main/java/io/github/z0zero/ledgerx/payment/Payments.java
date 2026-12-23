@@ -47,8 +47,9 @@ class Payments {
 
     PaymentResult topUp(UUID userId, UUID walletId, Money amount, IdempotencyKey key, String requestId) {
         UUID workspaceId = workspaces.requireActive(userId);
-        UUID simulationRunId =
-                wallets.requireSimulationRunOf(workspaceId, walletId).orElse(null);
+        if (wallets.requireSimulationRunOf(workspaceId, walletId).isPresent()) {
+            throw simulationWallet();
+        }
         UUID fundingSourceId = accounts.fundingSource(workspaceId);
 
         RequestFingerprint fingerprint = RequestFingerprint.ofTopUp(walletId, amount.amount());
@@ -64,7 +65,7 @@ class Payments {
                         walletId,
                         amount,
                         null,
-                        simulationRunId,
+                        null,
                         userId,
                         requestId));
     }
@@ -76,12 +77,15 @@ class Payments {
             Money amount,
             String note,
             IdempotencyKey key,
-            String requestId) {
+            String requestId,
+            boolean bySimulation) {
         UUID workspaceId = workspaces.requireActive(userId);
         Optional<UUID> simulationRunId = wallets.requireSimulationRunOf(workspaceId, sourceId);
-        if (!simulationRunId.equals(wallets.requireSimulationRunOf(workspaceId, destinationId))) {
-            // Money of a simulation run stays inside the run, otherwise its result could not be verified afterwards.
-            throw Wallets.notFound();
+        // The money of a simulation stays inside its run and only the engine moves it. Otherwise nobody could tell
+        // afterwards whether the result shows what the engine did.
+        if (simulationRunId.isPresent() != bySimulation
+                || !simulationRunId.equals(wallets.requireSimulationRunOf(workspaceId, destinationId))) {
+            throw simulationWallet();
         }
 
         RequestFingerprint fingerprint = RequestFingerprint.ofTransfer(sourceId, destinationId, amount.amount(), note);
@@ -100,6 +104,11 @@ class Payments {
                         simulationRunId.orElse(null),
                         userId,
                         requestId));
+    }
+
+    private static ApiException simulationWallet() {
+        return new ApiException(
+                ErrorCode.SIMULATION_WALLET, "Wallets of a simulation can only be used by that simulation.");
     }
 
     private PaymentResult once(

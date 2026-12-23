@@ -1,9 +1,7 @@
 package io.github.z0zero.ledgerx.payment;
 
-import static io.github.z0zero.ledgerx.testsupport.ApiUser.transferBody;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.z0zero.ledgerx.identity.Scopes;
 import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import io.github.z0zero.ledgerx.testsupport.ApiUser;
 import io.github.z0zero.ledgerx.testsupport.Concurrently;
@@ -12,8 +10,6 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import tools.jackson.databind.JsonNode;
@@ -28,7 +24,7 @@ class IdempotencyIT extends IntegrationTest {
 
     @BeforeEach
     void openWallets() {
-        user = newUser(Scopes.WALLET, Scopes.SANDBOX_FAULT);
+        user = newUser();
         source = user.openWallet("Source", 100_000);
         destination = user.openWallet("Destination");
     }
@@ -131,29 +127,6 @@ class IdempotencyIT extends IntegrationTest {
         assertThat(user.balanceOf(source))
                 .isEqualTo(
                         100_000 - accepted.getFirst().getBody().path("amount").asLong());
-    }
-
-    @ParameterizedTest
-    @CsvSource({"AFTER_DEBIT, 1", "BEFORE_COMMIT, 2"})
-    void aCrashRollsBackEverythingAndFreesTheKey(String stage, int entriesWritten) {
-        ResponseEntity<JsonNode> crashed =
-                user.post("/api/v1/transfers", transferBody(source, destination, 40_000), headers -> {
-                    headers.set(ApiUser.IDEMPOTENCY_KEY, KEY);
-                    headers.set("X-Sandbox-Fault", stage);
-                });
-
-        assertThat(codeOf(crashed)).isEqualTo(ErrorCode.INJECTED_FAULT.name());
-        assertThat(crashed.getBody().path("entriesWritten").asInt()).isEqualTo(entriesWritten);
-        assertThat(transfersRecorded()).isZero();
-        assertThat(user.balanceOf(source)).isEqualTo(100_000);
-        assertThat(user.balanceOf(destination)).isZero();
-
-        ResponseEntity<JsonNode> retried = user.transfer(source, destination, 40_000, KEY);
-
-        assertThat(retried.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        assertThat(isReplay(retried)).isFalse();
-        assertThat(user.balanceOf(source)).isEqualTo(60_000);
-        assertThat(user.balanceOf(destination)).isEqualTo(40_000);
     }
 
     private long transfersRecorded() {

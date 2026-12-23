@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.tuple;
 import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import io.github.z0zero.ledgerx.testsupport.ApiUser;
 import io.github.z0zero.ledgerx.testsupport.IntegrationTest;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -121,6 +123,36 @@ class PaymentsIT extends IntegrationTest {
 
         assertThat(codeOf(user.post("/api/v1/transfers", body, "transfer-1")))
                 .isEqualTo(ErrorCode.MALFORMED_REQUEST.name());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\\u0000", "two\\nlines", "\\ud800"})
+    void rejectsNotesThatPostgreSqlCannotStoreOrThatBreakTheLayout(String note) {
+        String body = """
+                {"sourceWalletId": "%s", "destinationWalletId": "%s", "amount": 1, "note": "%s"}
+                """.formatted(source, destination, note);
+
+        assertThat(codeOf(user.post("/api/v1/transfers", body, "transfer-1")))
+                .isEqualTo(ErrorCode.VALIDATION_FAILED.name());
+    }
+
+    @Test
+    void acceptsNotesInAnyLanguage() {
+        String note = "Makan siang di café 食堂 🍜";
+        Map<String, Object> body = new HashMap<>(transferBody(source, destination, 1));
+        body.put("note", note);
+
+        ResponseEntity<JsonNode> response = user.post("/api/v1/transfers", body, "transfer-1");
+
+        assertThat(response.getBody().path("note").asString()).isEqualTo(note);
+    }
+
+    @Test
+    void refusesOversizedBodies() {
+        ResponseEntity<JsonNode> response =
+                user.post("/api/v1/transfers", "{\"note\": \"" + "x".repeat(2 * 1024 * 1024) + "\"}", "transfer-1");
+
+        assertThat(codeOf(response)).isEqualTo(ErrorCode.MALFORMED_REQUEST.name());
     }
 
     @Test

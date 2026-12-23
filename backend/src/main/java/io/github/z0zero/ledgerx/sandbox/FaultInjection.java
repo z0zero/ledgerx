@@ -10,8 +10,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
@@ -20,7 +18,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
  * Crashes a transfer on request, in the middle of its database transaction. Only the simulation engine may ask for it: the
- * header is refused unless the access token carries the fault scope, which no session ever gets.
+ * header is refused unless the access token carries the simulation scope, which no session ever gets.
  */
 @Component
 @ConditionalOnSandbox
@@ -42,7 +40,7 @@ class FaultInjection implements HandlerInterceptor, PostingCheckpoints {
         if (header == null) {
             return true;
         }
-        if (!callerMayInjectFaults()) {
+        if (!Scopes.isGranted(SecurityContextHolder.getContext().getAuthentication(), Scopes.SIMULATION)) {
             throw new ApiException(ErrorCode.ACCESS_DENIED, "Only the simulation engine can inject faults.");
         }
         Stage stage = Arrays.stream(Stage.values())
@@ -51,13 +49,6 @@ class FaultInjection implements HandlerInterceptor, PostingCheckpoints {
                 .orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_FAILED, "Unknown fault stage."));
         request.setAttribute(REQUESTED_STAGE, stage);
         return true;
-    }
-
-    private static boolean callerMayInjectFaults() {
-        Authentication caller = SecurityContextHolder.getContext().getAuthentication();
-        return caller != null
-                && AuthorityUtils.authorityListToSet(caller.getAuthorities())
-                        .contains(Scopes.authority(Scopes.SANDBOX_FAULT));
     }
 
     @Override

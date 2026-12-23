@@ -76,6 +76,12 @@ public abstract class IntegrationTest {
         return new ApiUser(id, workspaces.open(id), token, port);
     }
 
+    /** The same user with other permissions. */
+    protected ApiUser as(ApiUser user, String... scopes) {
+        String token = accessTokens.issue(user.id(), Duration.ofMinutes(5), scopes);
+        return new ApiUser(user.id(), user.workspaceId(), token, port);
+    }
+
     /** A caller without an access token. */
     protected ApiUser anonymous() {
         return new ApiUser(null, null, null, port);

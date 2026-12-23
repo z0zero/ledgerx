@@ -24,6 +24,7 @@ public enum ErrorCode {
     WALLET_NAME_TAKEN(HttpStatus.CONFLICT, "Wallet name already used"),
     WALLET_LIMIT_REACHED(HttpStatus.CONFLICT, "Wallet limit reached"),
     SIMULATION_IN_PROGRESS(HttpStatus.CONFLICT, "Simulation in progress"),
+    SIMULATION_WALLET(HttpStatus.CONFLICT, "Simulation wallet"),
     INSUFFICIENT_FUNDS(HttpStatus.UNPROCESSABLE_CONTENT, "Insufficient funds"),
     BALANCE_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_CONTENT, "Balance limit exceeded"),
     IDEMPOTENCY_KEY_REUSED(HttpStatus.UNPROCESSABLE_CONTENT, "Idempotency key reused"),

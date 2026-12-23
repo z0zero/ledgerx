@@ -43,7 +43,7 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule paymentDependencies =
-            moduleDependsOnlyOn("payment", "shared", "workspace", "ledger", "wallet");
+            moduleDependsOnlyOn("payment", "shared", "identity", "workspace", "ledger", "wallet");
 
     @ArchTest
     static final ArchRule systemDependencies = moduleDependsOnlyOn("system", "shared");

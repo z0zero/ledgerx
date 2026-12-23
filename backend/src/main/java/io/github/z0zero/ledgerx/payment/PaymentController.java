@@ -1,5 +1,6 @@
 package io.github.z0zero.ledgerx.payment;
 
+import io.github.z0zero.ledgerx.identity.Scopes;
 import io.github.z0zero.ledgerx.ledger.Transaction;
 import io.github.z0zero.ledgerx.ledger.TransactionStatus;
 import io.github.z0zero.ledgerx.shared.money.Money;
@@ -7,6 +8,7 @@ import io.github.z0zero.ledgerx.shared.web.ApiException;
 import io.github.z0zero.ledgerx.shared.web.CurrentUserId;
 import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import io.github.z0zero.ledgerx.shared.web.RequestId;
+import io.github.z0zero.ledgerx.shared.web.SingleLine;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
@@ -21,6 +23,7 @@ import jakarta.validation.constraints.Size;
 import java.net.URI;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -62,7 +65,7 @@ class PaymentController {
             @Max(value = MAX_AMOUNT, message = AMOUNT_MESSAGE)
             Long amount,
 
-            @Size(max = 140, message = "Use at most 140 characters.")
+            @Size(max = 140, message = "Use at most 140 characters.") @SingleLine
             String note) {
 
         TransferRequest {
@@ -93,6 +96,7 @@ class PaymentController {
     ResponseEntity<Transaction> transfer(
             @CurrentUserId UUID userId,
             @Valid @RequestBody TransferRequest body,
+            Authentication caller,
             HttpServletRequest request,
             HttpServletResponse response) {
         IdempotencyKey key = IdempotencyKey.parse(request.getHeader(IdempotencyKey.HEADER));
@@ -107,7 +111,8 @@ class PaymentController {
                         Money.of(body.amount()),
                         body.note(),
                         key,
-                        RequestId.of(request))),
+                        RequestId.of(request),
+                        Scopes.isGranted(caller, Scopes.SIMULATION))),
                 response);
     }
 
