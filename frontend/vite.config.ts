@@ -18,6 +18,16 @@ export default defineConfig({
       ["/api", "/actuator", "/swagger-ui", "/v3/api-docs"].map((path) => [path, { target: backend }]),
     ),
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Changes only when a dependency is updated, so returning visitors keep it in their cache.
+          groups: [{ name: "framework", test: /node_modules\/(react|react-dom|react-router|scheduler)\// }],
+        },
+      },
+    },
+  },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.{ts,tsx}"],
