@@ -17,9 +17,15 @@ export function laneText(lane: FlowLane, decided: number, source: FlowWallet, de
   return `${label}${outcome}, ${from.name} to ${to.name}`;
 }
 
-/** How a run has ended, in one sentence per lane and per wallet. */
-export function resultText(lanes: FlowLane[], source: FlowWallet, destination: FlowWallet) {
+/** How a run has ended: what it has shown, then one sentence per lane and per wallet. */
+export function resultText(
+  lanes: FlowLane[],
+  source: FlowWallet,
+  destination: FlowWallet,
+  headline: string | undefined,
+) {
   const outcomes = lanes.map((lane) => laneText(lane, lane.count, source, destination));
   const balances = [source, destination].map(({ name, balance }) => `${name}: ${balanceText(balance)}`);
-  return `${[...outcomes, ...balances].join(". ")}.`;
+  const details = `${[...outcomes, ...balances].join(". ")}.`;
+  return headline ? `${headline}. ${details}` : details;
 }

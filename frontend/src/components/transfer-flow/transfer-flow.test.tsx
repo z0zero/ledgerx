@@ -75,8 +75,18 @@ describe("what a screen reader gets", () => {
     expect(screen.getByText("Unknown")).toBeVisible();
   });
 
-  it("is no announcement for a run that was over before", () => {
-    render(<TransferFlow {...finished} state="finished" />);
+  it("starts with what the run has shown when the page says so", () => {
+    const { rerender } = render(<TransferFlow {...planned} state="running" headline="Simulation running" />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    rerender(<TransferFlow {...finished} state="finished" headline="Double spending prevented" />);
+    expect(screen.getByRole("status")).toHaveTextContent(`Double spending prevented. ${result}`);
+  });
+
+  it("is no announcement for a run that was over before, also when it comes back after its plan", () => {
+    const { rerender } = render(<TransferFlow {...finished} state="finished" />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    rerender(<TransferFlow {...planned} state="planned" />);
+    rerender(<TransferFlow {...finished} state="finished" />);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 

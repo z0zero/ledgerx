@@ -20,6 +20,8 @@ interface TransferFlowProps {
    */
   replay?: Replay;
   onReplayEnd?: () => void;
+  /** What the run has shown. Announced first, because lanes and balances do not tell whether they are as they should be. */
+  headline?: string;
 }
 
 const listNames = { planned: "Planned requests", running: "Requests in progress", finished: "Requests" };
@@ -28,17 +30,26 @@ const listNames = { planned: "Planned requests", running: "Requests in progress"
  * What happens between two wallets: the plan, the requests on their way and the outcome of each of them. Tells screen readers
  * how a run ended, so pages do not have to announce it again.
  */
-export function TransferFlow({ source, destination, lanes, state, replay, onReplayEnd }: TransferFlowProps) {
+export function TransferFlow({
+  source,
+  destination,
+  lanes,
+  state,
+  replay,
+  onReplayEnd,
+  headline,
+}: TransferFlowProps) {
   const played = state === "finished" ? replay : undefined;
   const { stage, reachedMs } = useReplay(played, onReplayEnd);
   const isPlaying = reachedMs !== Number.POSITIVE_INFINITY;
   const latest = played?.balances.findLast(({ atMs }) => atMs <= reachedMs);
   const widest = Math.max(reservedWidth(source), reservedWidth(destination));
 
-  // A run that was over before it came on the screen is no news.
+  // A run that was over before it came on the screen is no news. That includes one that comes back after a plan.
   const [isNews, setIsNews] = useState(false);
-  if (!isNews && (state !== "finished" || played)) {
-    setIsNews(true);
+  const wasWatched = state === "running" || (state === "finished" && (isNews || played !== undefined));
+  if (isNews !== wasWatched) {
+    setIsNews(wasWatched);
   }
 
   return (
@@ -83,7 +94,7 @@ export function TransferFlow({ source, destination, lanes, state, replay, onRepl
         />
       </div>
       <p role="status" className="sr-only">
-        {isNews && state === "finished" && !isPlaying && resultText(lanes, source, destination)}
+        {isNews && state === "finished" && !isPlaying && resultText(lanes, source, destination, headline)}
       </p>
     </div>
   );
