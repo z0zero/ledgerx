@@ -3,8 +3,8 @@
 Money software is only as trustworthy as the evidence that it works. The tests of LedgerX follow three rules:
 
 1. **Real PostgreSQL.** Everything about transactions, locks and constraints runs against PostgreSQL 18 in a container,
-   with the same roles and migrations as the application. There is no in-memory database and there are no mocked
-   repositories.
+   with the same roles and migrations as the application. No in-memory database and no mocked repository stands in for
+   it.
 2. **Independent witnesses.** Tests check balances and entries with their own SQL instead of asking the code under test.
 3. **The database is attacked directly.** The integrity rules have to hold for a client that ignores the application.
 
@@ -76,8 +76,8 @@ Measured on 23 December 2026 in a Linux container with 4 CPUs and 16 GB of memor
 | End to end, desktop and mobile, with axe         | 85 passed, 2 skipped                       |
 | Line and branch coverage of the backend (JaCoCo) | 98.6 % and 93.8 %, report in `target/site` |
 
-The two skipped tests run on desktop only: phones have no keyboard to navigate with, and one of the tests goes through
-all common widths by itself.
+The three skipped tests run on desktop only: phones have no keyboard to navigate with, and two of the tests go through
+all common widths by themselves.
 
 Coverage tells which code was executed, not whether a mistake in it would be noticed. `BrokenLedgerXIT` tests that. It
 breaks LedgerX on purpose, for example by removing the row locks, by ignoring idempotency keys or by accepting forged

@@ -10,7 +10,7 @@ small scale, not a production payment system. It is independent and not affiliat
 
 ## Quick start
 
-You need Docker with Compose v2.
+You need Docker with Compose v2, and the ports 3000 and 8080 must be free.
 
 ```bash
 docker compose up --build
@@ -22,11 +22,11 @@ docker compose up --build
 | http://localhost:8080/swagger-ui/index.html | API documentation                                                 |
 | http://localhost:8080/actuator/health       | Health check                                                      |
 
-The first build downloads its dependencies and takes a few minutes. Later starts take seconds. To remove everything,
-including the database:
+The first build downloads its dependencies and takes a few minutes. After that, `docker compose up` is enough. It takes
+seconds and needs no internet connection. To remove LedgerX again, including its images and the database:
 
 ```bash
-docker compose down --volumes
+docker compose down --volumes --rmi local
 ```
 
 ## Three minutes in the sandbox
@@ -89,6 +89,7 @@ docs/       Architecture, decisions, API, testing, screenshots
 ```
 
 Run the database in Docker and both applications from the command line. This needs Java 21 and Node.js 22.22 or later.
+The ports are those of the quick start, so stop LedgerX there first.
 
 ```bash
 docker compose -f compose.yaml -f compose.dev.yaml up --detach --wait database

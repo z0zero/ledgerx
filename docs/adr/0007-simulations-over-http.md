@@ -30,8 +30,8 @@ from tokens of the engine, and the code does not exist when the sandbox mode is 
   share one machine.
 - One simulation occupies up to 50 server threads for a moment. Limits apply per user and for the whole sandbox.
 - `Requests in flight at once` is what the client sees: how many requests were on their way at the same time. Whether
-  the database transactions overlapped too depends on the machine. During the review they did in 58 of 60 runs with two
-  requests and in every run with ten or more.
+  the database transactions overlapped too depends on the machine. With four processors they did in 58 of 60 runs with
+  two requests, and in all of 65 runs with ten or more.
 - A request without an answer after 15 seconds makes the run fail. An overloaded server may still carry it out later, so
   the balances of such a run can change after the result was recorded.
 

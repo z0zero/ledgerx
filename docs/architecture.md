@@ -28,11 +28,12 @@ flowchart LR
     client -->|HTTP and JSON| api
     api -->|"ledgerx_app: runtime"| db
     api -->|"ledgerx_owner: migrations at startup"| db
-    api -.->|"simulations call the public API<br/>over the loopback interface"| api
+    api -.->|simulations| api
 ```
 
 The browser talks to one origin only. nginx forwards API calls, so no CORS configuration and no cross-site cookies are
-needed. The database is not reachable from outside the Compose network.
+needed. The database is not reachable from outside the Compose network. Simulations are clients of the public API as
+well: the backend sends their requests to itself over the loopback interface.
 
 ## Modules
 
@@ -94,8 +95,8 @@ sequenceDiagram
             E->>D: INSERT declined transaction with the available balance
         else balance is sufficient
             E->>D: INSERT transaction
-            E->>D: UPDATE source balance, INSERT debit entry
-            E->>D: UPDATE destination balance, INSERT credit entry
+            E->>D: INSERT debit entry, UPDATE source balance
+            E->>D: INSERT credit entry, UPDATE destination balance
         end
         P->>D: COMMIT
         Note over E,D: Deferred triggers verify balances and entries before the commit succeeds
@@ -257,6 +258,8 @@ a second person. The rules that PostgreSQL enforces beyond keys are listed in
 - **Wallets are hot rows.** Transfers of the same wallet run one after the other, and so do the top-ups of a workspace.
 - **Nothing is cleaned up.** Sessions that have ended, the users of old demo sessions and archived workspaces stay in
   the database until it is removed.
+- **The web application remembers a payment without an answer only while its page is open.** The page keeps the
+  idempotency key and offers to try again. After a reload, the history tells whether the money has moved.
 - **Reconciliation reads the whole workspace.** That is fast for a sandbox. A real ledger would reconcile in closed
   periods.
 - **Visitors share one capacity.** The backend counts demo sessions, sign-ins and simulations of everybody together, and
