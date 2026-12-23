@@ -1,11 +1,10 @@
-import { ArrowLink } from "@/components/arrow-link";
 import { DetailList, DetailRow } from "@/components/detail-list";
 import { MoneyField } from "@/components/form-field";
 import { SidePanel } from "@/components/side-panel";
 import { Button } from "@/components/ui/button";
 import { FormFooter } from "@/features/wallets/form-footer";
 import { describeMoneyFailure } from "@/features/wallets/money-failure";
-import { Outcome } from "@/features/wallets/outcome";
+import { Outcome, OutcomeFooter } from "@/features/wallets/outcome";
 import { parseTopUp, type TopUpDraft } from "@/features/wallets/wallet-forms";
 import type { TopUp, useTopUp } from "@/lib/api/mutations";
 import type { Transaction, Wallet } from "@/lib/api/types";
@@ -40,14 +39,7 @@ export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
         title="Add funds"
         subtitle={wallet.name}
         onClose={onClose}
-        footer={
-          <>
-            <ArrowLink to={`/ledger?tx=${topUp.data.id}`}>View in ledger</ArrowLink>
-            <Button size="panel" onClick={onClose}>
-              Done
-            </Button>
-          </>
-        }
+        footer={<OutcomeFooter transactionId={topUp.data.id} action="Done" onAction={onClose} />}
       >
         <FundsAdded transaction={topUp.data} />
       </SidePanel>

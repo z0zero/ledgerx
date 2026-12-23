@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { configure, render, screen, waitFor, within } from "@testing-library/react";
+import { configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -315,6 +315,16 @@ describe("a transfer", () => {
     expect(repeated).toEqual([first, first]);
   });
 
+  it("keeps its result when the button that sent it was clicked twice", async () => {
+    await visit("/wallets", { [TRANSFER]: json(posted, { status: 201 }) });
+    await fillIn("25000");
+    await send();
+
+    // Stands where the other button was, so the second click of a double click lands here.
+    fireEvent.click(await screen.findByRole("button", { name: "New transfer" }), { detail: 2 });
+    expect(screen.getByRole("heading", { name: "Transfer completed" })).toBeVisible();
+  });
+
   it("goes on between the same wallets", async () => {
     await visit("/wallets?wallet=b", { [TRANSFER]: json(posted, { status: 201 }) });
     await fillIn("25000");
@@ -330,7 +340,7 @@ describe("a transfer", () => {
 
 describe("a limit", () => {
   it("of the workspace is explained above the button, because the name is fine", async () => {
-    const detail = "A workspace can hold up to 20 wallets.";
+    const detail = "You can have up to 20 wallets.";
     await visit("/wallets", { [CREATE]: problem(409, "WALLET_LIMIT_REACHED", { detail }) });
     await press("New wallet");
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Travel{Enter}");

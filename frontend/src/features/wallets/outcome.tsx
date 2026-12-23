@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { Check, Minus } from "lucide-react";
+import { ArrowLink } from "@/components/arrow-link";
 import { StatusDisc } from "@/components/status";
+import { Button } from "@/components/ui/button";
+import type { Uuid } from "@/lib/api/types";
 
 interface OutcomeProps {
   tone: "success" | "warning";
@@ -19,6 +22,32 @@ export function Outcome({ tone, title, children }: OutcomeProps) {
         </h3>
       </div>
       {children}
+    </>
+  );
+}
+
+interface OutcomeFooterProps {
+  transactionId: Uuid;
+  /** What the button says that goes on from here. */
+  action: string;
+  onAction: () => void;
+}
+
+export function OutcomeFooter({ transactionId, action, onAction }: OutcomeFooterProps) {
+  return (
+    <>
+      <ArrowLink to={`/ledger?tx=${transactionId}`}>View in ledger</ArrowLink>
+      <Button
+        size="panel"
+        onClick={({ detail: clicks }) => {
+          // It stands where the form was submitted. The second click of a double click there must not take the result away.
+          if (clicks < 2) {
+            onAction();
+          }
+        }}
+      >
+        {action}
+      </Button>
     </>
   );
 }

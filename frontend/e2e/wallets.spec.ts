@@ -44,6 +44,23 @@ test("open a wallet, add funds, transfer, and see an overdraft declined", async 
   await expect(valueOf(page, "Total wallet funds")).toContainText("Rp150.000");
 });
 
+test("a double click sends one transfer and leaves its result on the screen", async ({ page }) => {
+  await visit(page, "/wallets");
+  await page.getByRole("button", { name: "Transfer", exact: true }).click();
+  const transfer = panel(page, "Transfer");
+  await transfer.getByRole("textbox", { name: "Amount" }).fill("20000");
+  await transfer.getByRole("button", { name: "Transfer", exact: true }).hover();
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(transfer.getByText("Transfer completed")).toBeVisible();
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+
+  await expect(transfer.getByText("Transfer completed")).toBeVisible();
+  await transfer.getByRole("button", { name: "New transfer" }).click();
+  await expect(transfer.getByRole("textbox", { name: "Amount" })).toHaveValue("");
+});
+
 test("a wallet name can be used only once", async ({ page }) => {
   await visit(page, "/wallets");
   await page.getByRole("button", { name: "New wallet" }).click();

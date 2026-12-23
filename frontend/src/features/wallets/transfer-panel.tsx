@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
-import { ArrowLink } from "@/components/arrow-link";
 import { FormField, MoneyField, TextField } from "@/components/form-field";
 import { SidePanel } from "@/components/side-panel";
 import { TransferFlow } from "@/components/transfer-flow/transfer-flow";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormFooter } from "@/features/wallets/form-footer";
 import { describeMoneyFailure } from "@/features/wallets/money-failure";
-import { Outcome } from "@/features/wallets/outcome";
+import { Outcome, OutcomeFooter } from "@/features/wallets/outcome";
 import { newTransfer, parseTransfer, withSource } from "@/features/wallets/wallet-forms";
 import type { Transfer, TransferResult, useTransfer } from "@/lib/api/mutations";
 import type { Rupiah, Transaction, Uuid, Wallet } from "@/lib/api/types";
@@ -48,12 +46,11 @@ export function TransferPanel({ wallets, source, transfer, onClose }: TransferPa
         title="Transfer"
         onClose={onClose}
         footer={
-          <>
-            <ArrowLink to={`/ledger?tx=${transactionIdOf(transfer.data)}`}>View in ledger</ArrowLink>
-            <Button size="panel" onClick={repeat}>
-              New transfer
-            </Button>
-          </>
+          <OutcomeFooter
+            transactionId={transactionIdOf(transfer.data)}
+            action="New transfer"
+            onAction={repeat}
+          />
         }
       >
         <TransferOutcome result={transfer.data} />
