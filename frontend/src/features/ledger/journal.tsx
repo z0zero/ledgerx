@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
  * In a narrow container the accounts stand under the transaction and their amounts under each other.
  */
 const columns =
-  "@xl:block @2xl:grid @2xl:grid-cols-[minmax(--spacing(22.5),0.42fr)_minmax(0,1fr)_minmax(--spacing(40),0.62fr)_minmax(--spacing(31),0.47fr)_minmax(--spacing(31),0.47fr)]";
+  "@xl:block @2xl:grid @2xl:grid-cols-[minmax(--spacing(22.5),0.42fr)_minmax(0,1fr)_minmax(--spacing(40),0.62fr)_minmax(max-content,0.47fr)_minmax(max-content,0.47fr)]";
 const allColumns = "@2xl:col-span-full @2xl:grid @2xl:grid-cols-subgrid";
 const group = cn("relative block border-b border-divider px-2.5 py-4 @2xl:gap-y-0.5 @2xl:px-0", allColumns);
 const line = cn(
@@ -39,7 +39,7 @@ const detailsCell = cn(
 
 /** The marks of a selected row in other tables, around a whole group. */
 const openGroup =
-  "bg-selected before:absolute before:-inset-y-px before:-left-1.5 before:w-1.25 before:rounded-l-control before:bg-indigo after:absolute after:-inset-y-px after:-right-1.5 after:w-1.5 after:rounded-r-control after:bg-selected";
+  "bg-selected before:absolute before:-inset-y-px before:-left-1.5 before:w-1.5 before:rounded-l-control before:bg-indigo after:absolute after:-inset-y-px after:-right-1.5 after:w-1.5 after:rounded-r-control after:bg-selected";
 
 interface JournalProps {
   /** Undefined while they are loading. */
@@ -56,10 +56,10 @@ export function Journal({ transactions, openId, linkTo }: JournalProps) {
       <TableHeader className={cn("@max-2xl:sr-only", allColumns)}>
         <tr role="row" className={allColumns}>
           <TableHead>Time</TableHead>
-          <TableHead>Transaction</TableHead>
+          <TableHead className="truncate">Transaction</TableHead>
           <TableHead>Account</TableHead>
-          <TableHead className="text-right">Debit</TableHead>
-          <TableHead className="text-right">Credit</TableHead>
+          <TableHead className="min-w-31 text-right">Debit</TableHead>
+          <TableHead className="min-w-31 text-right">Credit</TableHead>
         </tr>
       </TableHeader>
       {transactions?.map((transaction) => (
@@ -153,7 +153,7 @@ function AccountCell({ name, isDestination = false }: { name?: string; isDestina
   );
 }
 
-const amountCell = cn(cell, "order-2 text-right tabular-nums @2xl:order-none");
+const amountCell = cn(cell, "order-2 text-right whitespace-nowrap tabular-nums @2xl:order-none");
 
 function AmountCells({ debit, credit }: Omit<JournalLine, "account">) {
   return (
@@ -195,8 +195,8 @@ function Sums({ transactions }: { transactions: Transaction[] }) {
   }
   return (
     <tfoot role="rowgroup" className={cn("block px-2.5 py-4 font-medium @2xl:px-0", allColumns)}>
-      <tr role="row" className={line}>
-        <td role="cell" className={cn(cell, "row-span-2 @2xl:col-span-3 @2xl:row-span-1")}>
+      <tr role="row" className={cn(line, "@max-xs:grid-cols-1")}>
+        <td role="cell" className={cn(cell, "@xs:row-span-2 @2xl:col-span-3 @2xl:row-span-1")}>
           Sum of {pluralize(transactions.length, "transaction")}
         </td>
         <AmountCells debit={debits} credit={credits} />
