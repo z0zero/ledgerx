@@ -41,8 +41,7 @@ public class Wallets {
             throw new ApiException(ErrorCode.WALLET_NAME_TAKEN, "You already have a wallet named " + name + ".");
         }
         if (wallets.countByWorkspaceIdAndPurpose(workspaceId, Purpose.STANDARD) >= MAX_WALLETS) {
-            throw new ApiException(
-                    ErrorCode.WALLET_LIMIT_REACHED, "A workspace can hold up to " + MAX_WALLETS + " wallets.");
+            throw new ApiException(ErrorCode.WALLET_LIMIT_REACHED, "You can have up to " + MAX_WALLETS + " wallets.");
         }
         return open(workspaceId, name);
     }
