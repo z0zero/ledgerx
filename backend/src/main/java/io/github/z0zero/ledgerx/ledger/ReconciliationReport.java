@@ -1,14 +1,10 @@
 package io.github.z0zero.ledgerx.ledger;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 
-/**
- * The books of one workspace, recomputed from the ledger entries.
- *
- * @param walletBalances sum of all stored wallet balances
- * @param fundingBalance stored balance of the funding source, which must equal the sum of all wallets
- */
+/** The books of one workspace, recomputed from the ledger entries. */
 public record ReconciliationReport(
         boolean balanced,
         Instant checkedAt,
@@ -18,8 +14,13 @@ public record ReconciliationReport(
         long entriesChecked,
         long totalDebits,
         long totalCredits,
+
+        @Schema(description = "Sum of all stored wallet balances.")
         long walletBalances,
+
+        @Schema(description = "Stored balance of the funding source, which must equal the sum of all wallets.")
         long fundingBalance,
+
         List<Check> checks,
         List<Discrepancy> discrepancies) {
 
@@ -34,8 +35,15 @@ public record ReconciliationReport(
         NO_NEGATIVE_BALANCES
     }
 
+    @Schema(name = "ReconciliationCheck")
     public record Check(CheckCode code, boolean passed) {}
 
     /** An account whose stored balance differs from the balance derived from its entries. */
-    public record Discrepancy(AccountRef account, long storedBalance, long derivedBalance, long difference) {}
+    public record Discrepancy(
+            AccountRef account,
+            long storedBalance,
+            long derivedBalance,
+
+            @Schema(description = "Stored minus derived balance.")
+            long difference) {}
 }

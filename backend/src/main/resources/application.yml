@@ -72,3 +72,4 @@ springdoc:
     enabled: ${ledgerx.sandbox.enabled}
   swagger-ui:
     enabled: ${ledgerx.sandbox.enabled}
+  default-produces-media-type: application/json

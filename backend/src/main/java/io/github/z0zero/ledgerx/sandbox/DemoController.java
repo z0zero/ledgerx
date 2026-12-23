@@ -3,7 +3,9 @@ package io.github.z0zero.ledgerx.sandbox;
 import io.github.z0zero.ledgerx.identity.Session;
 import io.github.z0zero.ledgerx.identity.SessionCookie;
 import io.github.z0zero.ledgerx.shared.sandbox.ConditionalOnSandbox;
+import io.github.z0zero.ledgerx.shared.web.ApiErrors;
 import io.github.z0zero.ledgerx.shared.web.EmptyRequest;
+import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import io.github.z0zero.ledgerx.shared.web.RequestId;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,8 +35,11 @@ class DemoController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(
+            operationId = "startDemo",
             summary = "Start a demo session",
-            description = "Creates a new user with two wallets, one of them funded.")
+            description =
+                    "Creates a new user with two wallets, one of them funded. The response sets the session cookie.")
+    @ApiErrors(ErrorCode.RATE_LIMITED)
     Session startDemo(@RequestBody EmptyRequest body, HttpServletRequest request, HttpServletResponse response) {
         return demo.start(SessionCookie.tokenIn(request), RequestId.of(request)).deliver(response);
     }

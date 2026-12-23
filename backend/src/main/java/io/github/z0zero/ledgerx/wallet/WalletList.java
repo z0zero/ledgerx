@@ -1,6 +1,10 @@
 package io.github.z0zero.ledgerx.wallet;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
-/** @param totalBalance sum of the listed balances, read at the same moment */
-public record WalletList(List<Wallet> wallets, long totalBalance) {}
+public record WalletList(
+        List<Wallet> wallets,
+
+        @Schema(description = "Sum of the listed balances, read at the same moment.")
+        long totalBalance) {}

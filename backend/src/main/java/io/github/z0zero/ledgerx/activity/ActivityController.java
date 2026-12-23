@@ -3,6 +3,7 @@ package io.github.z0zero.ledgerx.activity;
 import io.github.z0zero.ledgerx.shared.web.CurrentUserId;
 import io.github.z0zero.ledgerx.workspace.WorkspaceService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -30,8 +31,14 @@ class ActivityController {
     record ActivityFeed(List<ActivityItem> items) {}
 
     @GetMapping
-    @Operation(summary = "List recent activity, newest first")
-    ActivityFeed recent(@CurrentUserId UUID userId, @RequestParam(defaultValue = "8") @Min(1) @Max(50) int limit) {
+    @Operation(
+            operationId = "listActivity",
+            summary = "List recent activity, newest first",
+            description = "A simulation is one item, whatever the number of its requests.")
+    ActivityFeed recent(
+            @CurrentUserId UUID userId,
+            @Parameter(description = "Largest number of items.") @RequestParam(defaultValue = "8") @Min(1) @Max(50)
+                    int limit) {
         UUID workspaceId = workspaces.requireActive(userId);
         return new ActivityFeed(sources.stream()
                 .flatMap(source -> source.recent(workspaceId, limit).stream())

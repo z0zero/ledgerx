@@ -20,7 +20,7 @@ class ProfileController {
     }
 
     @GetMapping
-    @Operation(summary = "Get your profile")
+    @Operation(operationId = "getProfile", summary = "Get your profile")
     UserProfile me(@CurrentUserId UUID userId) {
         return users.profile(userId);
     }

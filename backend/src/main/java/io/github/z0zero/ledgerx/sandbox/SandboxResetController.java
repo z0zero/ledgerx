@@ -1,8 +1,10 @@
 package io.github.z0zero.ledgerx.sandbox;
 
 import io.github.z0zero.ledgerx.shared.sandbox.ConditionalOnSandbox;
+import io.github.z0zero.ledgerx.shared.web.ApiErrors;
 import io.github.z0zero.ledgerx.shared.web.CurrentUserId;
 import io.github.z0zero.ledgerx.shared.web.EmptyRequest;
+import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import io.github.z0zero.ledgerx.shared.web.RequestId;
 import io.github.z0zero.ledgerx.wallet.WalletList;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,8 +30,10 @@ class SandboxResetController {
 
     @PostMapping
     @Operation(
+            operationId = "resetSandbox",
             summary = "Start over with fresh wallets",
             description = "Existing wallets and their transactions are archived and can no longer be reached.")
+    @ApiErrors(ErrorCode.SIMULATION_IN_PROGRESS)
     WalletList reset(@CurrentUserId UUID userId, @RequestBody EmptyRequest body, HttpServletRequest request) {
         return sandbox.reset(userId, RequestId.of(request));
     }

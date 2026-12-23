@@ -1,5 +1,6 @@
 package io.github.z0zero.ledgerx.ledger;
 
+import io.github.z0zero.ledgerx.shared.web.ApiErrors;
 import io.github.z0zero.ledgerx.shared.web.ApiException;
 import io.github.z0zero.ledgerx.shared.web.CurrentUserId;
 import io.github.z0zero.ledgerx.shared.web.ErrorCode;
@@ -36,28 +37,36 @@ class LedgerController {
     }
 
     @GetMapping("/transactions")
-    @Operation(summary = "Search ledger transactions, newest first")
+    @Operation(operationId = "searchTransactions", summary = "Search the transactions of the ledger, newest first")
     PageResponse<Transaction> search(
             @CurrentUserId UUID userId,
-            @RequestParam(required = false) TransactionType type,
-            @RequestParam(required = false) TransactionStatus status,
-            @RequestParam(required = false) UUID accountId,
-            @RequestParam(defaultValue = "ALL") TransactionFilter.Source source,
-            @Parameter(description = "Only transactions of this simulation run") @RequestParam(required = false)
+            @Parameter(description = "Only top-ups or only transfers.") @RequestParam(required = false)
+                    TransactionType type,
+            @Parameter(description = "Declined transfers did not move any money.") @RequestParam(required = false)
+                    TransactionStatus status,
+            @Parameter(description = "Only transactions that debit or credit this wallet or funding source.")
+                    @RequestParam(required = false)
+                    UUID accountId,
+            @Parameter(description = "`WALLETS` leaves out what simulations did, `SIMULATIONS` shows nothing else.")
+                    @RequestParam(defaultValue = "ALL")
+                    TransactionFilter.Source source,
+            @Parameter(description = "Only transactions of this simulation run.") @RequestParam(required = false)
                     UUID runId,
-            @Parameter(description = "Start of a transaction or request id, or part of a note")
+            @Parameter(description = "Start of a transaction id or a request id, or any part of a note.")
                     @RequestParam(required = false)
                     @Size(max = 140)
                     @SingleLine
                     String query,
-            @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+            @Parameter(description = "The first page is 0.") @RequestParam(defaultValue = "0") @Min(0) @Max(100_000)
+                    int page,
+            @Parameter(description = "Items per page.") @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         TransactionFilter filter = new TransactionFilter(type, status, accountId, source, runId, query);
         return PageResponse.of(ledger.search(workspaces.requireActive(userId), filter, PageRequest.of(page, size)));
     }
 
     @GetMapping("/transactions/{id}")
-    @Operation(summary = "Get a ledger transaction with its entries")
+    @Operation(operationId = "getTransaction", summary = "Get a transaction with its entries")
+    @ApiErrors(ErrorCode.TRANSACTION_NOT_FOUND)
     Transaction get(@CurrentUserId UUID userId, @PathVariable UUID id) {
         return ledger.find(workspaces.requireActive(userId), id)
                 .orElseThrow(() -> new ApiException(
@@ -66,6 +75,7 @@ class LedgerController {
 
     @GetMapping("/reconciliation")
     @Operation(
+            operationId = "reconcileLedger",
             summary = "Reconcile the ledger",
             description =
                     "Derives every balance from the ledger entries again and compares it with the stored balance.")
