@@ -23,6 +23,19 @@ CREATE TRIGGER idempotency_record_append_only BEFORE UPDATE OR DELETE ON idempot
 CREATE TRIGGER idempotency_record_no_truncate BEFORE TRUNCATE ON idempotency_record
     FOR EACH STATEMENT EXECUTE FUNCTION reject_ledger_mutation();
 
+-- The checks below compare new rows with everything that has been committed. At a higher isolation level they would look at an
+-- old snapshot instead and could miss the work of a competing transaction, so such a writer is turned away.
+CREATE FUNCTION assert_read_committed() RETURNS void
+    LANGUAGE plpgsql AS
+$$
+BEGIN
+    IF current_setting('transaction_isolation') NOT IN ('read committed', 'read uncommitted') THEN
+        RAISE EXCEPTION 'The ledger can only be changed at isolation level READ COMMITTED'
+            USING ERRCODE = 'invalid_transaction_state';
+    END IF;
+END
+$$;
+
 -- 2. A posted transaction has exactly one matching debit and one matching credit; a declined one has no entries.
 CREATE FUNCTION assert_transaction_is_balanced(checked_transaction_id uuid) RETURNS void
     LANGUAGE plpgsql AS
@@ -116,6 +129,7 @@ CREATE FUNCTION verify_ledger_transaction() RETURNS trigger
     LANGUAGE plpgsql AS
 $$
 BEGIN
+    PERFORM assert_read_committed();
     PERFORM assert_transaction_is_balanced(NEW.id);
     RETURN NULL;
 END
@@ -125,6 +139,7 @@ CREATE FUNCTION verify_ledger_entry() RETURNS trigger
     LANGUAGE plpgsql AS
 $$
 BEGIN
+    PERFORM assert_read_committed();
     PERFORM assert_transaction_is_balanced(NEW.transaction_id);
     PERFORM assert_entry_continues_running_balance(NEW);
     PERFORM assert_balance_matches_entries(NEW.account_id);
@@ -136,6 +151,7 @@ CREATE FUNCTION verify_ledger_account() RETURNS trigger
     LANGUAGE plpgsql AS
 $$
 BEGIN
+    PERFORM assert_read_committed();
     PERFORM assert_balance_matches_entries(NEW.id);
     RETURN NULL;
 END

@@ -12,11 +12,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -46,13 +48,7 @@ class LedgerIntegrityIT extends IntegrationTest {
 
         @Test
         void acceptsACompleteTransaction() {
-            inTransaction.executeWithoutResult(status -> {
-                insertTransaction(transactionId, 10, source, destination);
-                insertEntry(transactionId, source, "DEBIT", 10, 90);
-                insertEntry(transactionId, destination, "CREDIT", 10, 10);
-                setBalance(source, 90);
-                setBalance(destination, 10);
-            });
+            inTransaction.executeWithoutResult(status -> insertCompleteTransfer());
 
             assertThat(user.balanceOf(source)).isEqualTo(90);
             assertThat(user.balanceOf(destination)).isEqualTo(10);
@@ -195,6 +191,18 @@ class LedgerIntegrityIT extends IntegrationTest {
         }
     }
 
+    /** An old snapshot does not show what others have committed, so the checks could not be relied on. */
+    @ParameterizedTest
+    @EnumSource(names = {"REPEATABLE_READ", "SERIALIZABLE"})
+    void rejectsWritersWithAnOldSnapshot(Isolation isolation) {
+        TransactionTemplate withOldSnapshot = new TransactionTemplate(inTransaction.getTransactionManager());
+        withOldSnapshot.setIsolationLevel(isolation.value());
+
+        assertThatThrownBy(() -> withOldSnapshot.executeWithoutResult(status -> insertCompleteTransfer()))
+                .rootCause()
+                .hasMessageContaining("only be changed at isolation level READ COMMITTED");
+    }
+
     @Nested
     class AppendOnly {
 
@@ -244,6 +252,14 @@ class LedgerIntegrityIT extends IntegrationTest {
         assertThatThrownBy(() -> inTransaction.executeWithoutResult(status -> writes.run()))
                 .rootCause()
                 .hasMessageContaining(reason);
+    }
+
+    private void insertCompleteTransfer() {
+        insertTransaction(transactionId, 10, source, destination);
+        insertEntry(transactionId, source, "DEBIT", 10, 90);
+        insertEntry(transactionId, destination, "CREDIT", 10, 10);
+        setBalance(source, 90);
+        setBalance(destination, 10);
     }
 
     private void insertTransaction(UUID id, long amount, UUID debitAccount, UUID creditAccount) {
