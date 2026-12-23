@@ -25,6 +25,7 @@ export const queryKeys = {
 const RUN_INTERVAL = 1_000;
 const METRICS_INTERVAL = 5_000;
 const HEALTH_INTERVAL = 15_000;
+const HEALTH_LIMIT = 5_000;
 
 export interface PageRequest {
   /** Starts at 0. */
@@ -149,7 +150,7 @@ export function healthQuery() {
 /** Outside of the API client: the health check is public and not part of the API, and `DOWN` arrives as HTTP 503. */
 async function checkHealth(signal: AbortSignal): Promise<ApiStatus> {
   try {
-    const response = await fetchInTime("/actuator/health", signal, HEALTH_INTERVAL);
+    const response = await fetchInTime("/actuator/health", signal, HEALTH_LIMIT);
     const health = (await response.json()) as { status?: string };
     return health.status === "UP" ? "online" : "offline";
   } catch {

@@ -234,7 +234,7 @@ describe("the health check", () => {
     const page = await show(healthQuery());
     await wait(15_000);
     expect(page.result.data).toBe("online");
-    await wait(15_000);
+    await wait(5_000);
 
     expect(page.result.data).toBe("offline");
   });
