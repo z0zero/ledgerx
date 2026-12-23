@@ -92,20 +92,23 @@ export function SimulationCard({
 }
 
 /*
- * A plan has a question in the header, a result has only a title, but a line more below the balances. The larger room is reserved
- * for both, so the button, the wallets and the lanes stay where they are when the result arrives. On phones the question takes two
- * lines. The button has its own row in every state unless the window is wide enough for it to always fit next to the title.
+ * A plan has a question in the header, a result has only a title, but a line more below the balances and, on tablets held upright,
+ * in the footer. The larger room is reserved for both, so the button, the wallets, the lanes and what follows the card stay where
+ * they are when the result arrives. On phones the question takes a second line. The button has its own row in every state unless
+ * the window is wide enough for it to always fit next to the title.
  */
 const featuredStyles = {
   card: "md:pb-7",
-  header: "max-dock:*:content-between max-md:*:min-h-45.5 md:min-h-17.25 md:max-dock:*:min-h-36.25",
+  header:
+    "max-dock:*:content-between max-[37.25rem]:*:min-h-45.5 max-md:*:min-h-39.5 md:min-h-17.25 md:max-dock:*:min-h-36.25",
   flow: "md:min-h-35.25",
-  footer: "md:pt-4",
+  footer: "md:pt-4 md:max-[54.25rem]:min-h-23.5",
   planFooter: undefined,
 };
 const plainStyles = {
   card: undefined,
-  header: "max-md:min-h-25 md:-mt-1 md:min-h-[calc(--spacing(17.25)*(1-var(--docked)))]",
+  header:
+    "max-[37.25rem]:min-h-25 max-md:min-h-18 md:-mt-1 md:min-h-[calc(--spacing(17.25)*(1-var(--docked)))]",
   flow: "md:mt-[calc(--spacing(6.75)+--spacing(4.25)*var(--docked))] md:min-h-[calc(--spacing(35.25)*(1-var(--docked)))]",
   footer: "md:mt-[calc(--spacing(10.75)-0.75rem*var(--docked))] md:pt-7.5 md:pb-1",
   planFooter: "md:pt-5.5 md:pb-0",

@@ -166,6 +166,13 @@
     /* 16px at 1440x1024, slightly smaller on laptops and slightly larger on big screens. */
     font-size: clamp(87.5%, min(100vw / 90, 100vh / 64), 106.25%);
     scrollbar-color: var(--divider) transparent;
+    /* Pages have the same width whether they are long enough to be scrolled or not. */
+    scrollbar-gutter: stable;
+  }
+
+  /* While a menu or a dialog keeps the page from scrolling, there is no missing scrollbar to make up for. */
+  body[data-scroll-locked] {
+    margin-right: 0 !important;
   }
 
   @media (width < 48rem) {

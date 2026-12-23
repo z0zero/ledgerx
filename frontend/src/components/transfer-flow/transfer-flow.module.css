@@ -61,6 +61,7 @@
   white-space: nowrap;
 }
 
+/* The line is there from the start of a run, so the result does not push anything aside. */
 .before {
   min-block-size: 1lh;
   margin-block-start: calc(5 * var(--px));
@@ -69,6 +70,10 @@
   font-size: min(calc(22 * var(--px)), calc(30.5cqi / (var(--widest) + 3.6)));
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
+}
+
+.flow[data-state="planned"] .before {
+  display: none;
 }
 
 /* The length is a whole number of dashes and gaps plus one last dash, so a line never ends with a part of a dash. */
@@ -313,6 +318,11 @@
 
   .before {
     font-size: calc(22 * var(--px));
+  }
+
+  /* Everything is below each other here, so the line would move the rest of the page. */
+  .flow[data-state="planned"] .before {
+    display: block;
   }
 
   .lanes {

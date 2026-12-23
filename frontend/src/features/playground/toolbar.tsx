@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
 
 const rowStyles =
   "flex flex-wrap items-center gap-x-6.5 gap-y-4 pr-0.5 pl-2.5 max-md:gap-y-3 max-md:px-0 dock:flex-nowrap";
-const actionStyles = "flex flex-wrap gap-x-4 gap-y-3 max-md:w-full max-md:*:grow dock:ml-auto";
+// Where the two buttons break must not depend on the label of the second one, or the page jumps when a run starts.
+const actionStyles =
+  "flex flex-wrap gap-x-4 gap-y-3 max-dock:w-full max-md:*:grow max-md:*:px-4 max-[22.5rem]:*:w-full dock:ml-auto";
 
 interface ToolbarProps {
   scenarios: Scenario[];
@@ -103,8 +105,8 @@ export function ToolbarSkeleton() {
       <Skeleton className="h-14 w-full md:w-81.75" />
       <Skeleton className="h-6 w-50 max-md:h-lh" />
       <div className={actionStyles}>
-        <Skeleton className="h-14 w-45" />
-        <Skeleton className="h-14 w-60" />
+        <Skeleton className="h-14 w-43 md:w-45" />
+        <Skeleton className="h-14 w-55 md:w-60" />
       </div>
     </div>
   );

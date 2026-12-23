@@ -124,10 +124,9 @@ function WalletBlock({ wallet, balance, isReplayed, state }: WalletBlockProps) {
       <p key={balance} className={cn(styles.balance, isReplayed && balance !== before && styles.step)}>
         {balanceText(balance)}
       </p>
-      {/* The line is there from the start of a run, so the result does not push anything aside. */}
-      {state !== "planned" && (
-        <p className={styles.before}>{before !== undefined && `Before ${balanceText(before)}`}</p>
-      )}
+      <p className={styles.before}>
+        {state !== "planned" && before !== undefined && `Before ${balanceText(before)}`}
+      </p>
     </div>
   );
 }
