@@ -3,6 +3,7 @@ package io.github.z0zero.ledgerx.workspace;
 import io.github.z0zero.ledgerx.shared.web.ApiException;
 import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import java.time.Clock;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -36,7 +37,7 @@ public class WorkspaceService {
      * counting wallets before adding one. Money movements do not need this lock.
      */
     public UUID lockActive(UUID userId) {
-        return workspaces.lockActive(userId).map(Workspace::getId).orElseThrow(WorkspaceService::noActiveWorkspace);
+        return lock(userId).getId();
     }
 
     public UUID open(UUID ownerId) {
@@ -48,11 +49,22 @@ public class WorkspaceService {
 
     /** Archives the current workspace and opens an empty one. Ledger records stay untouched in the archived workspace. */
     public UUID replace(UUID ownerId) {
-        workspaces.lockActive(ownerId).ifPresent(current -> {
-            current.archive(clock.instant());
-            workspaces.flush();
-        });
+        lock(ownerId).archive(clock.instant());
+        workspaces.flush();
         return open(ownerId);
+    }
+
+    /**
+     * If the workspace is replaced while this transaction waits for it, PostgreSQL finds no active one, because the statement
+     * began before the new one existed. The next statement sees it.
+     */
+    private Workspace lock(UUID ownerId) {
+        Optional<Workspace> locked;
+        do {
+            requireActive(ownerId);
+            locked = workspaces.lockActive(ownerId);
+        } while (locked.isEmpty());
+        return locked.get();
     }
 
     private static ApiException noActiveWorkspace() {

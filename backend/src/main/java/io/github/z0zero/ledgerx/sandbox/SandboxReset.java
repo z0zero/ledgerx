@@ -40,8 +40,6 @@ class SandboxReset {
     WalletList reset(UUID userId, String requestId) {
         try (Permit ignored = permits.forUser(userId)) {
             return transaction.execute(status -> {
-                // Turns away an access token that outlived its user. Nobody else is without a workspace.
-                workspaces.requireActive(userId);
                 fixture.prepare(userId, workspaces.replace(userId), requestId);
                 return wallets.list(userId);
             });

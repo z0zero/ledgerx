@@ -8,6 +8,7 @@ import io.github.z0zero.ledgerx.sandbox.SandboxPermits.Permit;
 import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import io.github.z0zero.ledgerx.testsupport.ApiUser;
 import io.github.z0zero.ledgerx.testsupport.IntegrationTest;
+import io.github.z0zero.ledgerx.workspace.WorkspaceService;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +26,9 @@ class SandboxResetIT extends IntegrationTest {
 
     @Autowired
     SandboxPermits permits;
+
+    @Autowired
+    WorkspaceService workspaces;
 
     @Autowired
     TransactionTemplate inTransaction;
@@ -132,6 +136,22 @@ class SandboxResetIT extends IntegrationTest {
     }
 
     @Test
+    void aWalletThatIsCreatedMeanwhileEndsUpInTheNewWorkspace() {
+        CompletableFuture<ResponseEntity<JsonNode>> creation = inTransaction.execute(status -> {
+            workspaces.replace(user.id());
+            CompletableFuture<ResponseEntity<JsonNode>> waiting =
+                    CompletableFuture.supplyAsync(() -> user.post("/api/v1/wallets", Map.of("name", "Late")));
+            await().until(this::somebodyWaitsForALock);
+            return waiting;
+        });
+
+        assertThat(creation.join().getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(user.get("/api/v1/wallets").getBody().path("wallets"))
+                .extracting(wallet -> wallet.path("name").asString())
+                .containsExactly("Late");
+    }
+
+    @Test
     void needsThePermissionToUseTheSandbox() {
         assertThat(codeOf(reset(as(user, Scopes.WALLET)))).isEqualTo(ErrorCode.ACCESS_DENIED.name());
         assertThat(codeOf(reset(as(user, Scopes.WALLET, Scopes.SIMULATION)))).isEqualTo(ErrorCode.ACCESS_DENIED.name());
@@ -141,6 +161,12 @@ class SandboxResetIT extends IntegrationTest {
 
     private static ResponseEntity<JsonNode> reset(ApiUser user) {
         return user.post("/api/v1/sandbox/reset", Map.of());
+    }
+
+    private boolean somebodyWaitsForALock() {
+        return jdbc.sql("select exists(select 1 from pg_locks where not granted)")
+                .query(Boolean.class)
+                .single();
     }
 
     /** Every row that belongs to the books of a workspace, including all columns. */
