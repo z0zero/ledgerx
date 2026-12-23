@@ -27,6 +27,8 @@
     <properties>
         <java.version>21</java.version>
         <springdoc.version>3.1.1</springdoc.version>
+        <!-- The version Micrometer uses. Spring Boot does not manage it. -->
+        <hdrhistogram.version>2.2.2</hdrhistogram.version>
         <archunit.version>1.5.1</archunit.version>
         <spotless.version>3.12.0</spotless.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
@@ -66,6 +68,11 @@
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
             <artifactId>caffeine</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.hdrhistogram</groupId>
+            <artifactId>HdrHistogram</artifactId>
+            <version>${hdrhistogram.version}</version>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>

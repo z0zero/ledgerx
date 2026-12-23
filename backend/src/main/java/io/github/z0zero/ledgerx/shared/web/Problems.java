@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.net.URI;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.stereotype.Component;
@@ -13,13 +14,21 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class Problems {
 
+    private static final String CODE_ATTRIBUTE = Problems.class.getName() + ".code";
+
     private final JsonMapper jsonMapper;
 
     Problems(JsonMapper jsonMapper) {
         this.jsonMapper = jsonMapper;
     }
 
+    /** The code of the problem a request was answered with, or null if there was none. */
+    public static @Nullable ErrorCode codeOf(HttpServletRequest request) {
+        return (ErrorCode) request.getAttribute(CODE_ATTRIBUTE);
+    }
+
     public ProblemDetail create(ErrorCode code, String detail, HttpServletRequest request) {
+        request.setAttribute(CODE_ATTRIBUTE, code);
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(code.status(), detail);
         problem.setType(URI.create(code.type()));
         problem.setTitle(code.title());
