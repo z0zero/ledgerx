@@ -102,6 +102,8 @@ export function Component() {
               totalItems={data.totalItems}
               onPageChange={(page) => {
                 show({ ...view, page });
+                // The button is far below the first of the new rows.
+                journal.current?.focus({ preventScroll: true });
                 journal.current?.scrollIntoView();
               }}
             />
