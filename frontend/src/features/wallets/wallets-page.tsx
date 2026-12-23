@@ -22,16 +22,15 @@ import { formatRupiah, pluralize } from "@/lib/format";
 import { useReducedMotion } from "@/lib/hooks/use-media-query";
 
 export function Component() {
-  const list = useQuery(walletsQuery());
+  const { data, error, isFetching, refetch } = useQuery(walletsQuery());
+  const loadingError = error && <ErrorState {...describeError(error)} onRetry={() => void refetch()} />;
   return (
     <>
       <PageHeader title="Wallets" />
-      {list.data ? (
-        <Workspace {...list.data} isRefreshing={list.isFetching} />
-      ) : list.error ? (
-        <ErrorState {...describeError(list.error)} onRetry={() => void list.refetch()} />
+      {data ? (
+        <Workspace {...data} isRefreshing={isFetching} refreshError={loadingError} />
       ) : (
-        <WorkspaceSkeleton />
+        (loadingError ?? <WorkspaceSkeleton />)
       )}
     </>
   );
@@ -39,7 +38,13 @@ export function Component() {
 
 type OpenPanel = { kind: "new-wallet" } | { kind: "transfer" } | { kind: "add-funds"; walletId: Uuid };
 
-function Workspace({ wallets, totalBalance, isRefreshing }: Wallets & { isRefreshing: boolean }) {
+interface WorkspaceProps extends Wallets {
+  isRefreshing: boolean;
+  /** Why the wallets may be out of date, if they could not be loaded again. */
+  refreshError: ReactNode;
+}
+
+function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: WorkspaceProps) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const view = readView(params);
@@ -129,13 +134,16 @@ function Workspace({ wallets, totalBalance, isRefreshing }: Wallets & { isRefres
           onAddFunds={() => open({ kind: "add-funds", walletId: selected.id })}
         />
       ) : (
-        view.walletId && (
+        view.walletId &&
+        // The wallet may have been created a moment ago. Only a list that is up to date can tell that it does not exist.
+        (refreshError ? (
+          <div className="mt-12">{refreshError}</div>
+        ) : (
           <>
             <WalletHistorySkeleton />
-            {/* Not before the list is up to date, because the wallet may have been created a moment ago. */}
             {!isRefreshing && <Unavailable what="wallet" to={{ search: "" }} />}
           </>
-        )
+        ))
       )}
 
       {panel?.kind === "new-wallet" && (

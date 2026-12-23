@@ -167,6 +167,20 @@ describe("the address", () => {
     expect(address()).toBe("/wallets?wallet=b");
   });
 
+  it("keeps a new wallet when the list cannot be loaded again", async () => {
+    const { address } = await visit("/wallets", {
+      [WALLETS]: [listOf(walletA), problem(422, "VALIDATION_FAILED"), listOf(walletA, walletB)],
+      [CREATE]: json(walletB, { status: 201 }),
+    });
+    await press("New wallet");
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Wallet B{Enter}");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Detail from the server.");
+    expect(address()).toBe("/wallets?wallet=b");
+    await press("Try again");
+    expect(await screen.findByText("Nothing has happened in this wallet yet.")).toBeVisible();
+  });
+
   it("forgets a page behind the last one, but not the wallet", async () => {
     const { address } = await visit("/wallets?wallet=a&page=9");
 
