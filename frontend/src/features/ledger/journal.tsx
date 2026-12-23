@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CornerDownRight } from "lucide-react";
+import { ChevronDown, CornerDownRight } from "lucide-react";
 import { Link, type LinkProps } from "react-router";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableHead, TableHeader } from "@/components/ui/table";
@@ -125,7 +125,10 @@ function JournalGroup({ transaction, isOpen, link }: JournalGroupProps) {
         </td>
         <td role="cell" className={detailsCell}>
           <span className="truncate">{origin ?? note}</span>
-          <span className="shrink-0 tabular-nums @2xl:hidden">{formatTime(createdAt)}</span>
+          <span className="flex shrink-0 items-center gap-2 tabular-nums @2xl:hidden">
+            {formatTime(createdAt)}
+            <ChevronDown aria-hidden className="size-5.5" />
+          </span>
         </td>
         <AccountCell name={second?.account.name} isDestination />
         {isPosted ? (

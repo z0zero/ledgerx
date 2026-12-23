@@ -155,6 +155,7 @@ function HistoryRow({ transaction }: { transaction: WalletTransaction }) {
         <time dateTime={createdAt} title={formatTimestamp(createdAt)}>
           {formatTime(createdAt)}
         </time>
+        <ArrowUpRight aria-hidden className="-mr-1 ml-1.5 inline size-5.5 @xl:hidden" strokeWidth={1.75} />
       </TableCell>
       <TableCell id={descriptionId} className={columns.description}>
         <span className="block">
