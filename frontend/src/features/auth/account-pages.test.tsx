@@ -44,11 +44,11 @@ function visit(path: "/sign-in" | "/register", session: Partial<SessionAccess> =
   );
 }
 
-const refuse = (code: ErrorCode, detail: string, retryAfterMs?: number) => () =>
+const refuse = (code: ErrorCode, detail: string, headers?: Headers) => () =>
   Promise.reject(
     new ApiError(
       { type: "", title: "Refused", status: 400, detail, instance: "", code, requestId: "req_1" },
-      retryAfterMs,
+      headers,
     ),
   );
 
@@ -76,7 +76,9 @@ describe.each(["/sign-in", "/register"] as const)("%s", (path) => {
   });
 
   it("says why no demo session starts and when to try again", async () => {
-    visit(path, { continueAsDemo: refuse("RATE_LIMITED", "Too many demo sessions.", 90_000) });
+    visit(path, {
+      continueAsDemo: refuse("RATE_LIMITED", "Too many demo sessions.", new Headers({ "Retry-After": "90" })),
+    });
     await press("Continue with a demo session");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Too many demo sessions. The next attempt is possible in 2 minutes.",

@@ -47,7 +47,7 @@ describe("the fields of an account", () => {
 });
 
 describe("a failed attempt", () => {
-  const refusal = (retryAfterMs?: number) =>
+  const refusal = (headers?: Headers) =>
     new ApiError(
       {
         type: "urn:ledgerx:problem:rate-limited",
@@ -58,17 +58,17 @@ describe("a failed attempt", () => {
         code: "RATE_LIMITED",
         requestId: "req_1",
       },
-      retryAfterMs,
+      headers,
     );
 
   it.each([
-    [1_000, "1 second"],
-    [59_000, "59 seconds"],
-    [60_000, "1 minute"],
-    [61_000, "2 minutes"],
-    [900_000, "15 minutes"],
-  ])("says how long %d ms are", (waitMs, wait) => {
-    expect(describeFailure(refusal(waitMs))).toBe(
+    ["1", "1 second"],
+    ["59", "59 seconds"],
+    ["60", "1 minute"],
+    ["61", "2 minutes"],
+    ["900", "15 minutes"],
+  ])("says how long %s seconds are", (seconds, wait) => {
+    expect(describeFailure(refusal(new Headers({ "Retry-After": seconds })))).toBe(
       `Try again later. The next attempt is possible in ${wait}.`,
     );
   });

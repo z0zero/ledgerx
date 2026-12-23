@@ -90,6 +90,36 @@ test("a transfer whose answer got lost can be sent again, and the money moves on
   await expect(history.getByRole("row", { name: /To Wallet B/ })).toHaveCount(1);
 });
 
+test("a transfer whose refusal got lost goes through once the wallet has enough money", async ({ page }) => {
+  await loseNextAnswer(page, "**/api/v1/transfers");
+  await visit(page, "/wallets");
+  const transfer = panel(page, "Transfer");
+  async function send(amount: string) {
+    await page.getByRole("button", { name: "Transfer", exact: true }).click();
+    await transfer.getByRole("textbox", { name: "Amount" }).fill(amount);
+    await transfer.getByRole("button", { name: "Transfer", exact: true }).click();
+  }
+  await send("150000");
+  await expect(transfer.getByRole("alert")).toContainText("may or may not have gone through");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Add funds to Wallet A" }).click();
+  const funding = panel(page, "Add funds");
+  await funding.getByRole("textbox", { name: "Amount" }).fill("100000");
+  await funding.getByRole("button", { name: "Add funds" }).click();
+  await expect(funding.getByText("Funds added")).toBeVisible();
+  await funding.getByRole("button", { name: "Done" }).click();
+  await send("150000");
+
+  await expect(transfer.getByText("Transfer completed")).toBeVisible();
+  await transfer.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("link", { name: /Wallet A/ })).toContainText("Rp50.000");
+  // The ledger remembers both attempts.
+  const history = page.getByRole("table", { name: /Wallet A/ });
+  await expect(history.getByRole("row", { name: /To Wallet B.*Declined/ })).toHaveCount(1);
+  await expect(history.getByRole("row", { name: /To Wallet B.*Posted/ })).toHaveCount(1);
+});
+
 test("a wallet name can be used only once", async ({ page }) => {
   await visit(page, "/wallets");
   await page.getByRole("button", { name: "New wallet" }).click();

@@ -7,12 +7,18 @@ import type { ErrorCode, Problem, Session } from "@/lib/api/types";
 export class ApiError extends Error {
   override readonly name = "ApiError";
   readonly problem: Problem;
-  readonly retryAfterMs: number | undefined;
+  readonly headers: Headers;
 
-  constructor(problem: Problem, retryAfterMs?: number) {
+  constructor(problem: Problem, headers = new Headers()) {
     super(`${problem.code}: ${problem.detail}`);
     this.problem = problem;
-    this.retryAfterMs = retryAfterMs;
+    this.headers = headers;
+  }
+
+  /** When the server is ready for the next attempt, if it says so. */
+  get retryAfterMs() {
+    const seconds = Number(this.headers.get("Retry-After"));
+    return seconds > 0 ? seconds * 1_000 : undefined;
   }
 }
 
@@ -143,7 +149,7 @@ async function send(request: Request) {
     return response;
   }
   const body: unknown = await response.json().catch(() => undefined);
-  throw isProblem(body) ? new ApiError(body, retryAfterMs(response)) : new BackendUnreachableError();
+  throw isProblem(body) ? new ApiError(body, response.headers) : new BackendUnreachableError();
 }
 
 /** Longer than the backend normally takes for anything it does. */
@@ -167,9 +173,4 @@ export async function fetchInTime(input: string | Request, signal: AbortSignal, 
 
 function isProblem(body: unknown): body is Problem {
   return typeof body === "object" && body !== null && "code" in body && "requestId" in body;
-}
-
-function retryAfterMs(response: Response) {
-  const seconds = Number(response.headers.get("Retry-After"));
-  return seconds > 0 ? seconds * 1_000 : undefined;
 }

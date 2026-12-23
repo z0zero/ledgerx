@@ -37,10 +37,18 @@ export interface PostedPayment {
   isReplay: boolean;
 }
 
-/** A declined transfer is an answer, not an error: the ledger records it. */
-export type TransferResult =
-  | PostedPayment
-  | { status: "DECLINED"; transactionId: Uuid; requested: Rupiah; available: Rupiah; detail: string };
+/** An answer, not an error: the ledger records it. */
+interface DeclinedTransfer {
+  status: "DECLINED";
+  transactionId: Uuid;
+  requested: Rupiah;
+  available: Rupiah;
+  detail: string;
+  /** This is what the ledger had said to an earlier attempt. */
+  isReplay: boolean;
+}
+
+export type TransferResult = PostedPayment | DeclinedTransfer;
 
 /** Every query key begins with nothing. */
 const EVERYTHING: QueryKey = [];
@@ -77,9 +85,13 @@ export function useTransfer() {
   const queryClient = useQueryClient();
   const [submit] = useState(createSubmitter);
   return useMutation({
-    mutationFn: ({ sourceWalletId, destinationWalletId, amount, note }: Transfer) => {
+    mutationFn: async ({ sourceWalletId, destinationWalletId, amount, note }: Transfer) => {
       const transfer = { sourceWalletId, destinationWalletId, amount, note };
-      return submit(transfer, (key) => sendTransfer(transfer, key));
+      const send = () => submit(transfer, (key) => sendTransfer(transfer, key));
+      const answer = await send();
+      // Only now it is known that the earlier attempt was declined. The wallet may have enough money in the meantime, so this
+      // attempt gets a key and a decision of its own.
+      return answer.status === "DECLINED" && answer.isReplay ? send() : answer;
     },
     // Declined transfers are part of the history as well.
     onSettled: (_, error, { sourceWalletId, destinationWalletId }) =>
@@ -99,7 +111,8 @@ async function sendTransfer(transfer: Transfer, idempotencyKey: string): Promise
     if (error instanceof ApiError && error.problem.code === "INSUFFICIENT_FUNDS") {
       const { transactionId, requested, available, detail } = error.problem;
       if (transactionId !== undefined && requested !== undefined && available !== undefined) {
-        return { status: "DECLINED", transactionId, requested, available, detail };
+        const isReplay = isReplayed(error.headers);
+        return { status: "DECLINED", transactionId, requested, available, detail, isReplay };
       }
     }
     throw error;
@@ -111,11 +124,11 @@ async function readPayment(
 ): Promise<PostedPayment> {
   const transaction = await read(call);
   const { response } = await call;
-  return {
-    status: "POSTED",
-    transaction,
-    isReplay: response.headers.get("Idempotency-Replayed") === "true",
-  };
+  return { status: "POSTED", transaction, isReplay: isReplayed(response.headers) };
+}
+
+function isReplayed(headers: Headers) {
+  return headers.get("Idempotency-Replayed") === "true";
 }
 
 export function useRunSimulation() {

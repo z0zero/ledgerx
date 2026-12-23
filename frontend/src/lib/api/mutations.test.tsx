@@ -32,12 +32,15 @@ import { badGateway, json, noConnection, problem, scriptFetch } from "@/test/scr
 const TRANSFER: Transfer = { sourceWalletId: "a", destinationWalletId: "b", amount: 80_000 };
 const SIMULATION: SimulationRequest = { scenario: "CONCURRENT_TRANSFERS", config: {} };
 
-const declined = problem(422, "INSUFFICIENT_FUNDS", {
-  detail: "Only Rp20.000 was available for this Rp80.000 transfer.",
-  transactionId: "t1",
-  requested: 80_000,
-  available: 20_000,
-});
+const declinedWith = (headers?: Record<string, string>) =>
+  problem(422, "INSUFFICIENT_FUNDS", {
+    detail: "Only Rp20.000 was available for this Rp80.000 transfer.",
+    transactionId: "t1",
+    requested: 80_000,
+    available: 20_000,
+    headers,
+  });
+const declined = declinedWith();
 
 const cached = {
   wallets: walletsQuery(),
@@ -199,6 +202,7 @@ describe("a transfer", () => {
       requested: 80_000,
       available: 20_000,
       detail: "Only Rp20.000 was available for this Rp80.000 transfer.",
+      isReplay: false,
     });
   });
 
@@ -248,6 +252,19 @@ describe("idempotency keys", () => {
 
     const [first, second] = keysOf(server);
     expect(second).not.toBe(first);
+  });
+
+  it("are replaced when the ledger only repeats an old refusal, because the wallet may have been funded", async () => {
+    const repeated = declinedWith({ "Idempotency-Replayed": "true" });
+    const server = scriptFetch({ "POST /api/v1/transfers": [noConnection(), repeated, posted] });
+    const transfer = mount(useTransfer);
+
+    await transfer(TRANSFER);
+    await expect(transfer(TRANSFER)).resolves.toMatchObject({ status: "POSTED", isReplay: false });
+
+    const [first, second, third] = keysOf(server);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
   });
 
   it.each<[string, Partial<Transfer>]>([

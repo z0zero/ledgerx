@@ -163,7 +163,10 @@ describe("failures", () => {
   });
 
   it("waits as long as the server asks for, otherwise a little longer every time", () => {
-    const refused = new ApiError({ code: "RATE_LIMITED" } as ApiError["problem"], 30_000);
+    const refused = new ApiError(
+      { code: "RATE_LIMITED" } as ApiError["problem"],
+      new Headers({ "Retry-After": "30" }),
+    );
 
     expect(retryDelay(0, refused)).toBe(30_000);
     expect([0, 1, 2, 3, 9].map((failures) => retryDelay(failures, new BackendUnreachableError()))).toEqual([
