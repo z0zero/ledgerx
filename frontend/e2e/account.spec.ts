@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { accountEntry, openAccountMenu, valueOf, visit } from "./support";
+import { accountEntry, openAccountMenu, valueOf, visit, WAITING_FOR_A_SESSION } from "./support";
 
 test("register, sign out and sign in again", async ({ page }) => {
   const email = `${randomUUID()}@example.com`;
@@ -67,7 +67,14 @@ test("a demo user is asked before signing out and can start over with another de
   await openAccountMenu(page);
   await accountEntry(page, "Sign out").click();
   await question.getByRole("button", { name: "Sign out" }).click();
-  await page.getByRole("button", { name: "Continue with a demo session" }).click();
 
-  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  const startOver = page.getByRole("button", { name: "Continue with a demo session" });
+  await expect(startOver).toBeVisible();
+  // Not always at the first attempt, because LedgerX may have too many visitors at the moment.
+  await expect(async () => {
+    if (await startOver.isVisible()) {
+      await startOver.click({ timeout: 1_000 });
+    }
+    await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: WAITING_FOR_A_SESSION });
 });

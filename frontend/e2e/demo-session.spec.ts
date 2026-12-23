@@ -20,8 +20,9 @@ test("a first visit starts a demo session with funded wallets", async ({ page })
 
 test("a reload keeps the session and its wallets", async ({ page }) => {
   let demoSessions = 0;
-  page.on("request", (request) => {
-    if (request.url().endsWith("/api/v1/auth/demo")) {
+  page.on("response", (response) => {
+    // Not every request counts. LedgerX asks again when there are too many visitors at the moment.
+    if (response.url().endsWith("/api/v1/auth/demo") && response.ok()) {
       demoSessions += 1;
     }
   });

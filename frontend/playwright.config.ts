@@ -11,6 +11,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
+  // Long enough to wait for a demo session, see `visit`.
+  timeout: 60_000,
   // More would get in each other's way, because one address may run two simulations at a time.
   workers: 3,
   reporter: [["list"], ["html", { open: "never" }]],
