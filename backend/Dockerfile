@@ -17,4 +17,4 @@ COPY --from=build /workspace/target/layers/spring-boot-loader/ ./
 COPY --from=build /workspace/target/layers/application/ ./
 USER ledgerx
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "ledgerx.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-jar", "ledgerx.jar"]

@@ -28,6 +28,17 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+    cap_drop:
+      - ALL
+    cap_add:
+      # The image starts as root to prepare its data directory and then becomes the user postgres.
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
     restart: unless-stopped
     logging: *logging
 
@@ -43,7 +54,7 @@ services:
       # Enables demo access, simulations, fault injection and reset. Everything uses virtual funds.
       LEDGERX_SANDBOX_ENABLED: "true"
       # The local environment is served over plain HTTP.
-      LEDGERX_COOKIE_SECURE: "false"
+      LEDGERX_COOKIE_SECURE: ${LEDGERX_COOKIE_SECURE:-false}
     ports:
       # Only for this machine. Other devices use the API through the web server, which keeps slow clients away from the backend.
       - "127.0.0.1:8080:8080"
@@ -56,6 +67,8 @@ services:
       timeout: 3s
       retries: 40
       start_period: 10s
+    # The heap is a share of this. Without a limit it would be a share of all the memory of the machine.
+    mem_limit: 1g
     read_only: true
     tmpfs:
       - /tmp
