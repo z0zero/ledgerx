@@ -438,6 +438,16 @@ it("keeps the panel of a payment open until there is an answer, so the answer ca
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
+it("does not say that there is no new wallet when the answer got lost", async () => {
+  await visit("/wallets", { [CREATE]: noConnection() });
+  await press("New wallet");
+  await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Travel{Enter}");
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "LedgerX did not answer, so the wallet may or may not have been created. It is safe to try again: a name can be used only once.",
+  );
+});
+
 describe("a limit", () => {
   it("of the workspace is explained above the button, because the name is fine", async () => {
     const detail = "You can have up to 20 wallets.";

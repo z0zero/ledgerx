@@ -2,7 +2,7 @@ import { TextField } from "@/components/form-field";
 import { SidePanel } from "@/components/side-panel";
 import { FormFooter } from "@/features/wallets/form-footer";
 import { parseNewWallet } from "@/features/wallets/wallet-forms";
-import { describeError } from "@/lib/api/client";
+import { BackendUnreachableError, describeError } from "@/lib/api/client";
 import { useCreateWallet } from "@/lib/api/mutations";
 import type { Wallet } from "@/lib/api/types";
 import { useForm } from "@/lib/hooks/use-form";
@@ -30,7 +30,7 @@ export function NewWalletPanel({ onClose, onCreated }: NewWalletPanelProps) {
           formId={formProps.id}
           action="Create wallet"
           pending={create.isPending}
-          problem={failure ? describeError(failure).detail : undefined}
+          problem={failure ? describeFailure(failure) : undefined}
           onCancel={onClose}
         />
       }
@@ -47,4 +47,10 @@ export function NewWalletPanel({ onClose, onCreated }: NewWalletPanelProps) {
       </form>
     </SidePanel>
   );
+}
+
+function describeFailure(error: Error) {
+  return error instanceof BackendUnreachableError
+    ? "LedgerX did not answer, so the wallet may or may not have been created. It is safe to try again: a name can be used only once."
+    : describeError(error).detail;
 }
