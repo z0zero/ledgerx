@@ -113,7 +113,8 @@ the next page repeats what you have already seen.
 request created, and the ledger can be searched for it. Exceptions are answers that do not come from LedgerX but from
 the web server around it. They have no id and are HTML documents:
 
-- 400, 414 and 501 for requests that are not valid HTTP or have an address of more than 8 KB.
+- 400, 414 and 501 for requests that are not valid HTTP, have an encoded slash in the path or an address of more than 8
+  KB.
 - 413, 502 and 504 on port 3000 for bodies of more than 64 KB, and while the backend is down or does not answer.
 
 **Other people's data.** A wallet, transaction or simulation that belongs to somebody else answers 404, exactly like one
@@ -146,7 +147,7 @@ that does not exist.
 | 422    | `INSUFFICIENT_FUNDS`       | The transfer was declined and recorded. Contains `requested`, `available` and `transactionId`                             |
 | 422    | `BALANCE_LIMIT_EXCEEDED`   | A balance would exceed the highest supported amount                                                                       |
 | 422    | `IDEMPOTENCY_KEY_REUSED`   | The key belongs to a request with another content                                                                         |
-| 429    | `RATE_LIMITED`             | Too many sign-ins or demo sessions. See `Retry-After`                                                                     |
+| 429    | `RATE_LIMITED`             | Too many sign-ins or demo sessions, or on port 3000 too many requests from one address. See `Retry-After`                 |
 | 429    | `SANDBOX_BUSY`             | Too many simulations are running at the same time. See `Retry-After`                                                      |
 | 500    | `INJECTED_FAULT`           | A simulation asked for this failure. Everything was rolled back                                                           |
 | 500    | `INTERNAL_ERROR`           | Something unexpected. The log has the details under the `requestId`                                                       |

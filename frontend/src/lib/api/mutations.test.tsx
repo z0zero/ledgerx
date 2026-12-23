@@ -1,7 +1,7 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, BackendUnreachableError } from "@/lib/api/client";
 import {
   useCreateWallet,
@@ -285,6 +285,37 @@ describe("a simulation", () => {
     await mount(useRunSimulation)(SIMULATION);
 
     expect(queryClient.getQueryData(simulationRunQuery("r1").queryKey)).toEqual(run);
+  });
+
+  describe("while others are running", () => {
+    const START = "POST /api/v1/sandbox/simulations";
+    const busy = problem(429, "SANDBOX_BUSY", { headers: { "Retry-After": "2" } });
+
+    beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true }));
+    afterEach(() => void vi.useRealTimers());
+
+    it("waits for as long as the server asks for", async () => {
+      const run = { id: "r1", status: "PASSED" };
+      const server = scriptFetch({ [START]: [busy, json(run, { status: 201 })] });
+
+      const answer = mount(useRunSimulation)(SIMULATION);
+      await vi.advanceTimersByTimeAsync(1_900);
+      expect(server.requests).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(200);
+
+      await expect(answer).resolves.toEqual(run);
+      expect(server.requests).toHaveLength(2);
+    });
+
+    it("gives up after three attempts", async () => {
+      const server = scriptFetch({ [START]: busy });
+
+      const answer = mount(useRunSimulation)(SIMULATION);
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      await expect(answer).resolves.toBeInstanceOf(ApiError);
+      expect(server.requests).toHaveLength(3);
+    });
   });
 });
 

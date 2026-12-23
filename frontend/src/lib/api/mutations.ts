@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, ApiError, read } from "@/lib/api/client";
+import { api, ApiError, read, retryDelay } from "@/lib/api/client";
 import { createSubmitter, isOutcomeUnknown } from "@/lib/api/idempotency";
 import { queryKeys } from "@/lib/api/queries";
 import type {
@@ -104,6 +104,10 @@ export function useRunSimulation() {
   return useMutation({
     mutationFn: (request: SimulationRequest): Promise<SimulationRun> =>
       read(api.POST("/api/v1/sandbox/simulations", { body: request })),
+    // Too many simulations at once. This one has not started, and the others usually end within a moment.
+    retry: (failures, error: Error) =>
+      failures < 2 && error instanceof ApiError && error.problem.status === 429,
+    retryDelay,
     onSuccess: (run) => {
       queryClient.setQueryData(queryKeys.run(run.id), run);
     },
