@@ -6,6 +6,7 @@ import io.github.z0zero.ledgerx.shared.sandbox.SandboxProperties;
 import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import io.github.z0zero.ledgerx.shared.web.Problems;
 import jakarta.servlet.DispatcherType;
+import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -13,9 +14,17 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
@@ -55,6 +64,25 @@ class SecurityConfiguration {
                 .exceptionHandling(handling -> handling.authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
                 .build();
+    }
+
+    /**
+     * Leaves access tokens unread where nobody needs one. A client that attaches its expired token to every request would
+     * otherwise be turned away exactly where it could get a new one.
+     */
+    @Bean
+    BearerTokenResolver bearerTokenResolver() {
+        RequestMatcher withoutToken = new OrRequestMatcher(
+                PathPatternRequestMatcher.pathPattern("/api/v1/auth/**"),
+                PathPatternRequestMatcher.pathPattern("/actuator/health/**"));
+        BearerTokenResolver authorizationHeader = new DefaultBearerTokenResolver();
+        return request -> withoutToken.matches(request) ? null : authorizationHeader.resolve(request);
+    }
+
+    /** Stores the name of the algorithm with every hash, so it can be replaced one day without locking anybody out. */
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return new DelegatingPasswordEncoder("bcrypt", Map.of("bcrypt", new BCryptPasswordEncoder()));
     }
 
     @Bean
