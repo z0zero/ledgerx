@@ -235,6 +235,11 @@
       transition: none !important;
       scroll-behavior: auto !important;
     }
+
+    /* Without any transition, nobody could tell where everything was before a panel docked. See use-steady-page.ts. */
+    .shell {
+      transition: --docked 0.01ms !important;
+    }
   }
 }
 

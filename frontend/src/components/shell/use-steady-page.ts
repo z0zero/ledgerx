@@ -64,7 +64,7 @@ export function useSteadyPage(mainRef: RefObject<HTMLElement | null>, dock: HTML
       frame = requestAnimationFrame(follow);
     }
 
-    // Runs before the transition begins, so everything still is where it was.
+    // Runs before the transition begins, so everything still is where it was. With reduced motion it is very short, but still there.
     const observer = new MutationObserver(() => {
       if (dock.hasChildNodes() === isDocked) {
         return;

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { panel, valueOf, visit } from "./support";
 
 test("a declined request explains itself and shows what was sent and received", async ({ page }) => {
@@ -47,3 +47,36 @@ test("the inspector works with the keyboard alone", async ({ page, isMobile }) =
   await expect(inspector).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+
+/** Where an element is in the window, and how far the page is scrolled, as soon as nothing moves any more. */
+function placeOf(element: Locator) {
+  return element.evaluate(async (node) => {
+    await Promise.allSettled(document.getAnimations().map(({ finished }) => finished));
+    return { top: Math.round(node.getBoundingClientRect().top), scrolled: Math.round(window.scrollY) };
+  });
+}
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test.describe(`with the motion preference ${reducedMotion}`, () => {
+    test.use({ contextOptions: { reducedMotion } });
+
+    test("what was pressed stays in place while the inspector opens and closes", async ({ page }) => {
+      await visit(page, "/playground");
+      await page.getByRole("button", { name: "Run simulation" }).click();
+      // Not found by its role on phones, because the sheet hides the page from assistive technologies.
+      const pressed = page.locator("table button").last();
+      await pressed.evaluate((element) => element.scrollIntoView({ block: "center" }));
+      const before = await placeOf(pressed);
+      expect(before.scrolled).toBeGreaterThan(0);
+
+      await pressed.click();
+      const inspector = panel(page, /^Request [AB]$/);
+      await expect(inspector).toBeVisible();
+      await expect.poll(async () => Math.abs((await placeOf(pressed)).top - before.top)).toBeLessThan(2);
+
+      await inspector.getByRole("button", { name: "Close" }).click();
+      await expect(inspector).toBeHidden();
+      await expect.poll(() => placeOf(pressed)).toEqual(before);
+    });
+  });
+}
