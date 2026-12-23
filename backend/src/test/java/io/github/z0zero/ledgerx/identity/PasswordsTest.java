@@ -2,6 +2,7 @@ package io.github.z0zero.ledgerx.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -9,9 +10,15 @@ import static org.mockito.Mockito.when;
 
 import io.github.z0zero.ledgerx.shared.web.ApiException;
 import io.github.z0zero.ledgerx.shared.web.ErrorCode;
+import java.lang.Thread.State;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -52,29 +59,59 @@ class PasswordsTest {
         assertThat(passwords.matches(longest, hash)).isTrue();
     }
 
-    @Test
-    void turnsAwayWhoeverWouldWaitTooLong() throws InterruptedException {
-        CountDownLatch bothBusy = new CountDownLatch(2);
-        CountDownLatch finish = new CountDownLatch(1);
-        PasswordEncoder encoder = mock();
-        when(encoder.encode("slow")).thenAnswer(call -> {
-            bothBusy.countDown();
-            finish.await();
-            return "hash";
-        });
-        when(encoder.encode("next")).thenReturn("next hash");
-        Passwords passwords = new Passwords(encoder);
-        CompletableFuture<String> first = CompletableFuture.supplyAsync(() -> passwords.hash("slow"));
-        CompletableFuture<String> second = CompletableFuture.supplyAsync(() -> passwords.hash("slow"));
-        bothBusy.await();
+    @Nested
+    class WhileTwoComputationsAreRunning {
 
-        ApiException refused = catchThrowableOfType(ApiException.class, () -> passwords.hash("next"));
+        private final CountDownLatch finish = new CountDownLatch(1);
+        private final PasswordEncoder encoder = mock();
+        private Passwords passwords;
+        private List<CompletableFuture<String>> running;
 
-        assertThat(refused.code()).isEqualTo(ErrorCode.RATE_LIMITED);
-        assertThat(refused.retryAfter()).isEqualTo(Duration.ofSeconds(1));
-        finish.countDown();
-        assertThat(first.join()).isEqualTo("hash");
-        assertThat(second.join()).isEqualTo("hash");
-        assertThat(passwords.hash("next")).isEqualTo("next hash");
+        @BeforeEach
+        void keepBothBusy() throws InterruptedException {
+            CountDownLatch bothBusy = new CountDownLatch(2);
+            when(encoder.encode("slow")).thenAnswer(call -> {
+                bothBusy.countDown();
+                finish.await();
+                return "hash";
+            });
+            when(encoder.encode("next")).thenReturn("next hash");
+            passwords = new Passwords(encoder);
+            running = Stream.generate(() -> CompletableFuture.supplyAsync(() -> passwords.hash("slow")))
+                    .limit(2)
+                    .toList();
+            bothBusy.await();
+        }
+
+        @AfterEach
+        void letThemFinish() {
+            finish.countDown();
+            assertThat(running).allSatisfy(hash -> assertThat(hash.join()).isEqualTo("hash"));
+            assertThat(passwords.hash("next")).isEqualTo("next hash");
+        }
+
+        @Test
+        void turnsAwayWhoeverWouldWaitTooLong() {
+            assertRefused();
+        }
+
+        @Test
+        void turnsAwayWhoeverFindsTooManyOthersWaiting() {
+            List<Thread> waiting = Stream.generate(() -> Thread.ofPlatform().start(() -> passwords.hash("next")))
+                    .limit(20)
+                    .toList();
+            await().until(() -> waiting.stream().allMatch(thread -> thread.getState() == State.TIMED_WAITING));
+
+            assertRefused();
+
+            assertThat(waiting).as("they came first and still wait").allMatch(Thread::isAlive);
+        }
+
+        private void assertRefused() {
+            ApiException refused = catchThrowableOfType(ApiException.class, () -> passwords.hash("next"));
+
+            assertThat(refused.code()).isEqualTo(ErrorCode.RATE_LIMITED);
+            assertThat(refused.retryAfter()).isEqualTo(Duration.ofSeconds(1));
+        }
     }
 }

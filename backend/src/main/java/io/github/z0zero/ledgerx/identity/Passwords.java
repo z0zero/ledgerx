@@ -25,6 +25,10 @@ class Passwords {
     static final int MAX_BYTES = 72;
 
     private static final int COMPUTATIONS_AT_ONCE = 2;
+
+    /** Everybody who waits occupies a thread that other requests need. */
+    private static final int WAITING_AT_ONCE = 20;
+
     private static final Duration LONGEST_WAIT = Duration.ofSeconds(1);
 
     private final PasswordEncoder encoder;
@@ -69,6 +73,9 @@ class Passwords {
     }
 
     private boolean acquirePermit() {
+        if (permits.getQueueLength() >= WAITING_AT_ONCE) {
+            return false;
+        }
         try {
             return permits.tryAcquire(LONGEST_WAIT.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException exception) {
