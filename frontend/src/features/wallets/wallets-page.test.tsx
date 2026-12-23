@@ -591,27 +591,6 @@ describe("a transfer", () => {
     expect(screen.getByText("Another page")).toBeVisible();
   });
 
-  it.each([
-    ["stays with somebody who has moved on to the page", false],
-    ["goes to the answer when that is why another page does not open", true],
-  ])("next to the page: the focus %s", async (_, isLeaving) => {
-    stubMediaQueries("(width >= 75rem)");
-    const { reply, release } = heldBack(overdraft);
-    const { leave } = await visit("/wallets", { [TRANSFER]: reply });
-    await fillIn("100001");
-    const docked = within(screen.getByRole("complementary", { name: "Transfer" }));
-    await userEvent.click(docked.getByRole("button", { name: "Transfer" }));
-    const link = screen.getByRole("link", { name: /Wallet B/ });
-    act(() => link.focus());
-    if (isLeaving) {
-      await leave();
-    }
-    release();
-
-    const answer = await screen.findByRole("heading", { name: "Transfer declined" });
-    expect(isLeaving ? answer : link).toHaveFocus();
-  });
-
   it("is not sent any more when another page is about to open", async () => {
     const { server, leave } = await visit("/wallets", { [TRANSFER]: json(posted, { status: 201 }) });
     await fillIn("25000");
@@ -643,6 +622,66 @@ describe("a transfer", () => {
     expect(screen.getByRole("combobox", { name: "From" })).toHaveTextContent("Wallet B");
     expect(screen.getByRole("combobox", { name: "To" })).toHaveTextContent("Wallet A");
   });
+});
+
+describe("the answer to a payment next to the page", () => {
+  beforeEach(() => stubMediaQueries("(width >= 75rem)"));
+
+  const send = () =>
+    userEvent.click(
+      within(screen.getByRole("complementary")).getByRole("button", { name: /^(Transfer|Add funds)$/ }),
+    );
+
+  /** Sends a payment again after its answer got lost. The next answer waits until it is released. */
+  async function sendAgain(button: string, route: string, reply: Reply) {
+    const { reply: heldReply, release } = heldBack(reply);
+    const page = await visit("/wallets", { [route]: [noConnection(), heldReply] });
+    await press(button);
+    await userEvent.type(amount(), "50000");
+    await send();
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    return { ...page, release };
+  }
+
+  const link = () => screen.getByRole("link", { name: /Wallet B/ });
+
+  it("leaves the focus with somebody who has moved on to the page", async () => {
+    const { release } = await sendAgain("Transfer", TRANSFER, overdraft);
+    act(() => link().focus());
+    release();
+
+    expect(await screen.findByRole("heading", { name: "Transfer declined" })).toBeVisible();
+    expect(link()).toHaveFocus();
+  });
+
+  it("gets the focus when somebody has only clicked into the panel", async () => {
+    const { reply, release } = heldBack(overdraft);
+    await visit("/wallets", { [TRANSFER]: reply });
+    await press("Transfer");
+    await userEvent.type(amount(), "100001");
+    await send();
+    await userEvent.click(screen.getByText(/^Only Rp100\.000 is available/));
+    expect(document.body).not.toHaveFocus();
+    release();
+
+    expect(await screen.findByRole("heading", { name: "Transfer declined" })).toHaveFocus();
+  });
+
+  it.each([
+    ["Transfer", TRANSFER, "Transfer declined", overdraft],
+    ["Transfer", TRANSFER, "Transfer completed", json(posted, REPLAYED)],
+    ["Add funds to Wallet A", TOP_UP_A, "Funds added", json(funded, REPLAYED)],
+  ])(
+    "gets the focus when it keeps another page from opening: %s, %s, %s",
+    async (button, route, title, reply) => {
+      const { leave, release } = await sendAgain(button, route, reply);
+      act(() => link().focus());
+      await leave();
+      release();
+
+      expect(await screen.findByRole("heading", { name: title })).toHaveFocus();
+    },
+  );
 });
 
 it("keeps the panel of a payment open until there is an answer, so the answer cannot appear in another one", async () => {

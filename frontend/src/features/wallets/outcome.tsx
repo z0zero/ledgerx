@@ -71,9 +71,12 @@ function takeFocus(heading: HTMLElement | null) {
   heading?.focus({ preventScroll: true });
 }
 
-/** The button that had the focus is gone now. Whoever has moved on to the page next to the panel stays there. */
+/**
+ * The button that had the focus is gone, so now at most something around the answer has it. Whoever has moved on to the page next
+ * to the panel stays there.
+ */
 function takeFreeFocus(heading: HTMLElement | null) {
-  if (document.activeElement === document.body) {
+  if (document.activeElement?.contains(heading)) {
     takeFocus(heading);
   }
 }
