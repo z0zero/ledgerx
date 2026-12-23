@@ -1,0 +1,6 @@
+# Publishes the database for running the backend from an IDE:
+#   docker compose -f compose.yaml -f compose.dev.yaml up database
+services:
+  database:
+    ports:
+      - "127.0.0.1:5433:5432"
