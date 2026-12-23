@@ -61,9 +61,7 @@ function DockedPanel(props: PanelProps) {
     <aside
       ref={panelRef}
       aria-labelledby={titleId}
-      // Takes the focus from content that is replaced, like a sheet does.
-      tabIndex={-1}
-      className="flex h-full w-panel animate-in flex-col border-l border-divider duration-220 fade-in-0 outline-none"
+      className="flex h-full w-panel animate-in flex-col border-l border-divider duration-220 fade-in-0"
     >
       <PanelContent heading={(heading) => <h2 id={titleId} {...heading} />} {...props} />
     </aside>
@@ -115,7 +113,11 @@ function PanelContent({ heading, title, subtitle, onClose, footer, openerRef, ch
           <X aria-hidden className="size-8.5" strokeWidth={1.35} />
         </Button>
       </header>
-      <div className="min-h-0 grow overflow-y-auto overscroll-contain pt-6.5 pr-6 pb-8 pl-7.25">
+      <div
+        // Takes the focus from content that is replaced, and with a click, so the keys scroll the panel and not the page.
+        tabIndex={-1}
+        className="min-h-0 grow overflow-y-auto overscroll-contain pt-6.5 pr-6 pb-8 pl-7.25 outline-none"
+      >
         {children}
       </div>
       {footer && (

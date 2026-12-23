@@ -60,6 +60,7 @@ function renderPage() {
 
 const trigger = (id: string) => screen.getByRole("button", { name: `Show request ${id}` });
 const title = (id: string) => screen.queryByRole("heading", { name: `Request ${id}` });
+const focused = () => document.activeElement as HTMLElement;
 
 describe.each([
   { mode: "docked", role: "complementary", queries: [WIDE] },
@@ -91,7 +92,8 @@ describe.each([
     await userEvent.click(trigger("B"));
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole(role, { name: "Request B" })).toHaveFocus();
+    expect(screen.getByRole(role, { name: "Request B" })).toContainElement(focused());
+    expect(focused()).toContainElement(screen.getByRole("button", { name: "Copy request ID" }));
   });
 
   it("stays open when Escape closes something inside it", async () => {
