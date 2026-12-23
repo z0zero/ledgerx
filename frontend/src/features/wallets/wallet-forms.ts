@@ -37,6 +37,11 @@ export function newTransfer(source: Wallet, wallets: Wallet[]): TransferDraft {
   };
 }
 
+/** What the fields show for a transfer that was sent. */
+export function draftOf({ note = "", ...transfer }: Transfer): TransferDraft {
+  return { ...transfer, note };
+}
+
 /** Choosing the destination as the source turns the transfer around, so both are never the same wallet. */
 export function withSource(draft: TransferDraft, sourceWalletId: Uuid): TransferDraft {
   const isTurnedAround = draft.destinationWalletId === sourceWalletId;

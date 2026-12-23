@@ -8,10 +8,10 @@ interface FormFooterProps {
   pending: boolean;
   /** Somebody has chosen another page. It has to wait for the answer. */
   isLeaving?: boolean;
-  /** The first attempt had no clear answer. It can be repeated, but not cancelled any more. */
-  isRepeat?: boolean;
   /** What went wrong, unless it is shown at one of the fields. */
   problem?: string;
+  /** What the other button says. */
+  cancel?: string;
   onCancel: () => void;
 }
 
@@ -21,8 +21,8 @@ export function FormFooter({
   action,
   pending,
   isLeaving = false,
-  isRepeat = false,
   problem,
+  cancel = "Cancel",
   onCancel,
 }: FormFooterProps) {
   return (
@@ -39,10 +39,10 @@ export function FormFooter({
       )}
       {/* What has been sent cannot be called back. */}
       <Button variant="link" size="panel" aria-disabled={pending || undefined} onClick={onCancel}>
-        {isRepeat ? "Close" : "Cancel"}
+        {cancel}
       </Button>
       <Button type="submit" form={formId} size="panel" pending={pending}>
-        {isRepeat ? "Try again" : action}
+        {action}
       </Button>
     </>
   );

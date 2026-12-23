@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { api, ApiError, hasCode, read, retryDelay } from "@/lib/api/client";
-import { isOutcomeUnknown, submitOnce, type Attempt } from "@/lib/api/idempotency";
+import { isOutcomeUnknown, OpenPayments, type Attempt } from "@/lib/api/idempotency";
 import { queryKeys } from "@/lib/api/queries";
 import type {
   Rupiah,
@@ -61,36 +61,33 @@ export function useCreateWallet() {
   });
 }
 
-/** Repeating a top-up with the same input after an unclear outcome is safe, see {@link submitOnce}. */
+export const openTopUps = new OpenPayments<TopUp>();
+
+/** The same top-up is sent with the same key until it is settled in {@link openTopUps}, so repeating it is safe. */
 export function useTopUp() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ walletId, amount }: TopUp) =>
-      submitOnce({ walletId, amount }, (attempt) =>
-        readPayment(
-          attempt,
-          api.POST("/api/v1/wallets/{id}/top-ups", {
-            params: { path: { id: walletId }, header: { "Idempotency-Key": attempt.idempotencyKey } },
-            body: { amount },
-          }),
-        ),
-      ),
+    mutationFn: (topUp: TopUp) => {
+      const attempt = openTopUps.begin(topUp);
+      return readPayment(
+        attempt,
+        api.POST("/api/v1/wallets/{id}/top-ups", {
+          params: { path: { id: topUp.walletId }, header: { "Idempotency-Key": attempt.idempotencyKey } },
+          body: { amount: topUp.amount },
+        }),
+      );
+    },
     onSettled: (_, error, { walletId }) => refreshAfter(error, queryClient, movedMoneyOf(walletId)),
   });
 }
 
-/** Repeating a transfer with the same input after an unclear outcome is safe, see {@link submitOnce}. */
+export const openTransfers = new OpenPayments<Transfer>();
+
+/** The same transfer is sent with the same key until it is settled in {@link openTransfers}, so repeating it is safe. */
 export function useTransfer() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ sourceWalletId, destinationWalletId, amount, note }: Transfer) => {
-      const transfer = { sourceWalletId, destinationWalletId, amount, note };
-      const send = () => submitOnce(transfer, (attempt) => sendTransfer(transfer, attempt));
-      const answer = await send();
-      // Only now it is known that the earlier attempt was declined. The wallet may have enough money in the meantime, so this
-      // attempt gets a key and a decision of its own.
-      return answer.status === "DECLINED" && answer.isReplay ? send() : answer;
-    },
+    mutationFn: (transfer: Transfer) => sendTransfer(transfer, openTransfers.begin(transfer)),
     // Declined transfers are part of the history as well.
     onSettled: (_, error, { sourceWalletId, destinationWalletId }) =>
       refreshAfter(error, queryClient, movedMoneyOf(sourceWalletId, destinationWalletId)),

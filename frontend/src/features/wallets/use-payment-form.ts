@@ -3,16 +3,21 @@ import type { UseMutationResult } from "@tanstack/react-query";
 import { NavigationType, useBlocker, useNavigation } from "react-router";
 import { toast } from "sonner";
 import { describeMoneyFailure, type Movement } from "@/features/wallets/money-failure";
-import { isOutcomeUnknown } from "@/lib/api/idempotency";
+import { isOutcomeUnknown, type OpenPayments } from "@/lib/api/idempotency";
 import type { TransferResult } from "@/lib/api/mutations";
 import { useForm, type Parsed } from "@/lib/hooks/use-form";
 
 type Payment<Input> = UseMutationResult<Pick<TransferResult, "status" | "isReplay">, Error, Input>;
 
-interface PaymentFormOptions<Draft, Input> {
+interface PaymentFormOptions<Draft, Input extends object> {
   movement: Movement;
   payment: Payment<Input>;
+  openPayments: OpenPayments<Input>;
+  /** Whether an open payment can be tried again in this form. */
+  belongsHere: (sent: Input) => boolean;
   initial: Draft;
+  /** What the fields show for a payment that was sent. */
+  draftOf: (sent: Input) => Draft;
   parse: (draft: Draft) => Parsed<Input, Draft>;
   /** What the fields show after a payment with these values. */
   next: (draft: Draft) => Draft;
@@ -21,21 +26,22 @@ interface PaymentFormOptions<Draft, Input> {
 const NOT_SENT = "not-sent";
 
 /**
- * The form of a payment. What was sent stays as it is until there is a clear answer. Only the same payment can be repeated without
- * moving the money twice, so nobody may change it by accident before trying again.
+ * The form of a payment. What was sent stays as it is until there is a clear answer, also when the form is closed and opened
+ * again. Only the same payment can be repeated without moving the money twice, so nobody may change it by accident.
  */
-export function usePaymentForm<Draft extends { amount: unknown }, Input>(
+export function usePaymentForm<Draft extends { amount: unknown }, Input extends object>(
   options: PaymentFormOptions<Draft, Input>,
 ) {
-  const { movement, payment, initial, parse, next } = options;
+  const { movement, payment, openPayments, belongsHere, initial, draftOf, parse, next } = options;
   const { isLeaving, isStaying } = useAnswerBeforeLeaving(payment);
   const navigation = useNavigation();
   /** What was sent without getting a clear answer. */
-  const [unanswered, setUnanswered] = useState<Input>();
+  const [unanswered, setUnanswered] = useState(() => openPayments.find(belongsHere));
   const isUnclear = unanswered !== undefined;
+  const [round, setRound] = useState(1);
   const { draft, change, restart, errors, failure, formProps } = useForm({
-    initial,
-    parse: (values) => (isUnclear ? { input: unanswered } : parse(values)),
+    initial: unanswered ? draftOf(unanswered) : initial,
+    parse: (values) => (unanswered ? { input: unanswered } : parse(values)),
     onSubmit: submit,
     error: payment.error,
     fieldOf: { BALANCE_LIMIT_EXCEEDED: "amount" },
@@ -53,15 +59,49 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
       return;
     }
     toast.dismiss(NOT_SENT);
+    send(input);
+  }
+
+  function send(input: Input) {
+    // The callbacks are only called while the form is on the screen. An answer that nobody gets to see does not settle a payment.
     payment.mutate(input, {
-      onSuccess: () => {
+      onSuccess: ({ status, isReplay }) => {
+        openPayments.settle(input);
+        if (status === "DECLINED" && isReplay) {
+          // This was the answer to an earlier attempt. The wallet may have enough money in the meantime, so this attempt gets a key
+          // and a decision of its own.
+          send(input);
+          return;
+        }
         setUnanswered(undefined);
         restart(next(draft));
       },
-      onError: (error) => setUnanswered(isOutcomeUnknown(error) ? input : undefined),
+      onError: (error) => {
+        if (isOutcomeUnknown(error)) {
+          setUnanswered(input);
+          return;
+        }
+        openPayments.settle(input);
+        setUnanswered(undefined);
+      },
     });
   }
 
+  /** Leaves the last payment behind, even if nobody knows what became of it. */
+  function startNew() {
+    if (payment.isPending) {
+      return;
+    }
+    if (unanswered) {
+      openPayments.setAside(unanswered);
+    }
+    payment.reset();
+    setUnanswered(undefined);
+    restart(next(draft));
+    setRound((current) => current + 1);
+  }
+
+  const hasFailed = failure !== null || (isUnclear && !payment.isPending);
   return {
     draft,
     change: (changes: Partial<Draft>) => {
@@ -71,6 +111,9 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
     },
     errors,
     formProps,
+    /** Counts the payments that are made here, one after the other. */
+    round,
+    startNew,
     /** Whether the money may have moved although there was no answer. Then the fields must not be changed. */
     isUnclear,
     /** Whether the answer is the reason why another page does not open. */
@@ -79,8 +122,7 @@ export function usePaymentForm<Draft extends { amount: unknown }, Input>(
       formId: formProps.id,
       pending: payment.isPending,
       isLeaving,
-      isRepeat: isUnclear,
-      problem: failure ? describeMoneyFailure(failure, movement) : undefined,
+      problem: hasFailed ? describeMoneyFailure(failure, movement) : undefined,
     },
   };
 }

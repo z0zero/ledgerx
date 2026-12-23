@@ -100,13 +100,23 @@ test("a transfer whose answer got lost does not move the money again later eithe
   await loseNextAnswer(page, "**/api/v1/transfers");
   await visit(page, "/wallets");
   const transfer = await sendTransfer(page, "30000");
+  const amount = transfer.getByRole("textbox", { name: "Amount" });
   await expect(transfer.getByRole("alert")).toContainText("may or may not have gone through");
   await page.keyboard.press("Escape");
-  await sendTransfer(page, "10000");
-  await expect(transfer.getByText("Transfer completed")).toBeVisible();
-  await transfer.getByRole("button", { name: "Close" }).click();
   await navigateTo(page, "Ledger");
   await navigateTo(page, "Wallets");
+
+  // It is still waiting there, but nobody has to deal with it.
+  await page.getByRole("button", { name: "Transfer", exact: true }).click();
+  await expect(transfer.getByRole("alert")).toContainText("may or may not have gone through");
+  await expect(amount).toHaveValue("30.000");
+  await expect(amount).not.toBeEditable();
+  await transfer.getByRole("button", { name: "New transfer" }).click();
+  await expect(amount).toBeFocused();
+  await amount.fill("10000");
+  await transfer.getByRole("button", { name: "Transfer", exact: true }).click();
+  await expect(transfer.getByText("Transfer completed")).toBeVisible();
+  await transfer.getByRole("button", { name: "Close" }).click();
 
   await sendTransfer(page, "30000");
 
@@ -129,7 +139,8 @@ test("a transfer whose refusal got lost goes through once the wallet has enough 
   await funding.getByRole("button", { name: "Add funds" }).click();
   await expect(funding.getByText("Funds added")).toBeVisible();
   await funding.getByRole("button", { name: "Done" }).click();
-  await sendTransfer(page, "150000");
+  await page.getByRole("button", { name: "Transfer", exact: true }).click();
+  await transfer.getByRole("button", { name: "Try again" }).click();
 
   await expect(transfer.getByText("Transfer completed")).toBeVisible();
   await transfer.getByRole("button", { name: "Close" }).click();

@@ -6,7 +6,7 @@ import { FormFooter } from "@/features/wallets/form-footer";
 import { Outcome, OutcomeFooter, ReplayNote } from "@/features/wallets/outcome";
 import { usePaymentForm } from "@/features/wallets/use-payment-form";
 import { parseTopUp, type TopUpDraft } from "@/features/wallets/wallet-forms";
-import type { PostedPayment, useTopUp } from "@/lib/api/mutations";
+import { openTopUps, type PostedPayment, type useTopUp } from "@/lib/api/mutations";
 import type { Wallet } from "@/lib/api/types";
 import { formatRupiah, formatSignedRupiah } from "@/lib/format";
 
@@ -20,13 +20,17 @@ interface AddFundsPanelProps {
 }
 
 export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
-  const { draft, change, errors, isUnclear, isStaying, formProps, footerProps } = usePaymentForm({
-    movement: "topUp",
-    payment: topUp,
-    initial: EMPTY,
-    parse: (values) => parseTopUp(wallet.id, values),
-    next: () => EMPTY,
-  });
+  const { draft, change, errors, isUnclear, isStaying, round, startNew, formProps, footerProps } =
+    usePaymentForm({
+      movement: "topUp",
+      payment: topUp,
+      openPayments: openTopUps,
+      belongsHere: ({ walletId }) => walletId === wallet.id,
+      initial: EMPTY,
+      draftOf: ({ amount }) => ({ amount }),
+      parse: (values) => parseTopUp(wallet.id, values),
+      next: () => EMPTY,
+    });
 
   if (topUp.data) {
     return (
@@ -45,11 +49,18 @@ export function AddFundsPanel({ wallet, topUp, onClose }: AddFundsPanelProps) {
       title="Add funds"
       subtitle={wallet.name}
       onClose={onClose}
-      footer={<FormFooter {...footerProps} action="Add funds" onCancel={onClose} />}
+      footer={
+        isUnclear ? (
+          <FormFooter {...footerProps} action="Try again" cancel="New amount" onCancel={startNew} />
+        ) : (
+          <FormFooter {...footerProps} action="Add funds" onCancel={onClose} />
+        )
+      }
     >
-      <form {...formProps} className="grid gap-4">
+      <form key={round} {...formProps} className="grid gap-4">
         <MoneyField
           label="Amount"
+          autoFocus={round > 1}
           value={draft.amount}
           readOnly={isUnclear}
           onChange={(amount) => change({ amount })}

@@ -30,6 +30,12 @@ it("also promises it when the server failed halfway", () => {
   );
 });
 
+it("promises it without a reason to somebody who comes back later", () => {
+  expect(describeMoneyFailure(null, "transfer")).toBe(
+    "This transfer may or may not have gone through. It is safe to try again: the money cannot move twice.",
+  );
+});
+
 it("only gives the reason after a clear refusal", () => {
   expect(describeMoneyFailure(answer(422, "BALANCE_LIMIT_EXCEEDED"), "topUp")).toBe(
     "Reason from the server.",

@@ -1,94 +1,95 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, BackendUnreachableError } from "@/lib/api/client";
-import { submitOnce, unanswered } from "@/lib/api/idempotency";
+import { isOutcomeUnknown, OpenPayments } from "@/lib/api/idempotency";
 import type { ErrorCode, Problem } from "@/lib/api/types";
-
-const TRANSFER = { sourceWalletId: "a", destinationWalletId: "b", amount: 80_000 };
-const OTHER_TRANSFER = { ...TRANSFER, amount: 80_001 };
 
 const refusal = (status: number, code: ErrorCode) => new ApiError({ status, code, detail: "No." } as Problem);
 
-beforeEach(() => unanswered.clear());
+it.each([
+  ["a lost connection", new BackendUnreachableError(), true],
+  ["a server error", refusal(500, "INTERNAL_ERROR"), true],
+  ["a busy database", refusal(503, "TEMPORARILY_UNAVAILABLE"), true],
+  ["a session problem", refusal(401, "UNAUTHENTICATED"), true],
+  ["a rate limit", refusal(429, "RATE_LIMITED"), true],
+  ["an invalid input", refusal(400, "VALIDATION_FAILED"), false],
+  ["a missing wallet", refusal(404, "WALLET_NOT_FOUND"), false],
+  ["a wallet that is too full", refusal(422, "BALANCE_LIMIT_EXCEEDED"), false],
+])("knows whether the money may have moved after %s", (_, error, isUnknown) => {
+  expect(isOutcomeUnknown(error)).toBe(isUnknown);
+});
 
-/** Submits and returns the key that was used. The outcome is either an error or a success. */
-async function keyOf(payment: object, outcome?: Error) {
-  let used = "";
-  const answer = submitOnce(payment, ({ idempotencyKey }) => {
-    used = idempotencyKey;
-    return outcome ? Promise.reject(outcome) : Promise.resolve("done");
-  });
-  if (outcome) {
-    await expect(answer).rejects.toBe(outcome);
-  } else {
-    await expect(answer).resolves.toBe("done");
+describe("open payments", () => {
+  interface Payment {
+    from: string;
+    to: string;
+    amount: number;
+    note?: string;
   }
-  return used;
-}
 
-it.each([
-  ["a lost connection", new BackendUnreachableError()],
-  ["a server error", refusal(500, "INTERNAL_ERROR")],
-  ["a busy database", refusal(503, "TEMPORARILY_UNAVAILABLE")],
-  ["a session problem", refusal(401, "UNAUTHENTICATED")],
-  ["a rate limit", refusal(429, "RATE_LIMITED")],
-])("keeps the key after %s", async (_, failure) => {
-  const first = await keyOf(TRANSFER, failure);
-  const second = await keyOf(TRANSFER, failure);
-  const third = await keyOf(TRANSFER);
+  const RENT: Payment = { from: "a", to: "b", amount: 80_000 };
+  const TRAIN: Payment = { from: "a", to: "b", amount: 25_000 };
+  const anyOf = () => true;
 
-  expect(second).toBe(first);
-  expect(third).toBe(first);
-});
+  let open: OpenPayments<Payment>;
+  const keyOf = (payment: Payment) => open.begin(payment).idempotencyKey;
 
-it.each([
-  ["a success", undefined],
-  ["a declined transfer", refusal(422, "INSUFFICIENT_FUNDS")],
-  ["an invalid input", refusal(400, "VALIDATION_FAILED")],
-  ["a missing wallet", refusal(404, "WALLET_NOT_FOUND")],
-])("uses a new key after %s", async (_, outcome) => {
-  const first = await keyOf(TRANSFER, outcome);
+  beforeEach(() => {
+    open = new OpenPayments();
+  });
 
-  expect(await keyOf(TRANSFER)).not.toBe(first);
-});
+  it("keep their key, whatever else is sent in the meantime", () => {
+    const first = open.begin(RENT);
+    const other = open.begin(TRAIN);
+    open.settle(TRAIN);
 
-it("remembers a lost answer although the next attempt did not get through", async () => {
-  const lost = await keyOf(TRANSFER, new BackendUnreachableError());
-  await keyOf(TRANSFER, refusal(401, "SESSION_EXPIRED"));
+    expect(open.begin({ ...RENT })).toEqual({ idempotencyKey: first.idempotencyKey, isRepetition: true });
+    expect([first.isRepetition, other.isRepetition]).toEqual([false, false]);
+    expect(other.idempotencyKey).not.toBe(first.idempotencyKey);
+  });
 
-  expect(await keyOf(TRANSFER)).toBe(lost);
-});
+  it("are done once somebody has seen the outcome, so the next one like it is new", () => {
+    const first = open.begin(RENT);
+    open.settle({ ...RENT });
 
-it.each([
-  ["got lost as well", new BackendUnreachableError()],
-  ["was clear", undefined],
-])("remembers a lost answer although the one to another payment %s", async (_, outcome) => {
-  const lost = await keyOf(TRANSFER, new BackendUnreachableError());
-  const other = await keyOf(OTHER_TRANSFER, outcome);
+    const next = open.begin(RENT);
+    expect(next.isRepetition).toBe(false);
+    expect(next.idempotencyKey).not.toBe(first.idempotencyKey);
+  });
 
-  expect(other).not.toBe(lost);
-  expect(await keyOf(TRANSFER)).toBe(lost);
-});
+  it.each<[string, Partial<Payment>]>([
+    ["amount", { amount: 1 }],
+    ["source", { from: "c" }],
+    ["destination", { to: "c" }],
+    ["note", { note: "March" }],
+  ])("are not confused with one that has another %s", (_, change) => {
+    expect(keyOf({ ...RENT, ...change })).not.toBe(keyOf(RENT));
+  });
 
-it("uses one key when the same payment is sent twice at the same time", async () => {
-  const [first, second] = await Promise.all([keyOf(TRANSFER), keyOf(TRANSFER)]);
+  it("are offered again, the latest one first", () => {
+    open.begin(RENT);
+    open.begin(TRAIN);
 
-  expect(second).toBe(first);
-});
+    expect(open.find(anyOf)).toEqual(TRAIN);
+    expect(open.find(({ amount }) => amount === RENT.amount)).toEqual(RENT);
+    open.settle(TRAIN);
+    expect(open.find(anyOf)).toEqual(RENT);
+    open.settle(RENT);
+    expect(open.find(anyOf)).toBeUndefined();
+  });
 
-it("does not forget the newer one of two equal payments when an older answer arrives late", async () => {
-  let answerLate = () => {};
-  const late = submitOnce(TRANSFER, () => new Promise<void>((resolve) => (answerLate = resolve)));
-  await keyOf(TRANSFER);
+  it("are not offered any more once they are set aside, but still recognized", () => {
+    const key = keyOf(RENT);
+    open.setAside(RENT);
 
-  const newer = await keyOf(TRANSFER, new BackendUnreachableError());
-  answerLate();
-  await late;
+    expect(open.find(anyOf)).toBeUndefined();
+    expect(open.begin(RENT)).toEqual({ idempotencyKey: key, isRepetition: true });
+    // Somebody has sent it after all.
+    expect(open.find(anyOf)).toEqual(RENT);
+  });
 
-  expect(await keyOf(TRANSFER)).toBe(newer);
-});
+  it("have valid keys on pages without a secure origin", () => {
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
 
-it("creates valid keys on pages without a secure origin", async () => {
-  vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
-
-  expect(await keyOf(TRANSFER)).toMatch(/^[A-Za-z0-9._:-]{8,80}$/);
+    expect(keyOf(RENT)).toMatch(/^[A-Za-z0-9._:-]{8,80}$/);
+  });
 });

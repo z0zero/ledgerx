@@ -3,8 +3,9 @@ import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, BackendUnreachableError } from "@/lib/api/client";
-import { unanswered } from "@/lib/api/idempotency";
 import {
+  openTopUps,
+  openTransfers,
   useCreateWallet,
   useResetSandbox,
   useRunSimulation,
@@ -66,7 +67,8 @@ const cached = {
 let queryClient: QueryClient;
 
 beforeEach(() => {
-  unanswered.clear();
+  openTopUps.clear();
+  openTransfers.clear();
   queryClient = createQueryClient();
   for (const { queryKey } of Object.values(cached)) {
     queryClient.setQueryData(queryKey as readonly unknown[], {});
@@ -240,65 +242,22 @@ describe("idempotency keys", () => {
     return requests.map(({ headers }) => headers.get("Idempotency-Key"));
   }
 
-  it("stay the same for a transfer until the server has decided", async () => {
+  it("stay the same for a transfer until somebody has seen its outcome", async () => {
     const server = scriptFetch({
-      "POST /api/v1/transfers": [
-        noConnection(),
-        badGateway(),
-        problem(503, "TEMPORARILY_UNAVAILABLE"),
-        posted,
-      ],
+      "POST /api/v1/transfers": [noConnection(), badGateway(), declined, posted],
     });
     const transfer = mount(useTransfer);
 
-    for (let attempt = 0; attempt < 5; attempt += 1) {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
       await transfer({ ...TRANSFER });
     }
+    openTransfers.settle(TRANSFER);
+    await transfer(TRANSFER);
 
     const [first, second, third, fourth, next] = keysOf(server);
     expect(first).toMatch(/^[A-Za-z0-9._:-]{8,80}$/);
     expect([second, third, fourth]).toEqual([first, first, first]);
     expect(next).not.toBe(first);
-  });
-
-  it("are replaced after a declined transfer, because the next one may be covered", async () => {
-    const server = scriptFetch({ "POST /api/v1/transfers": [declined, posted] });
-    const transfer = mount(useTransfer);
-
-    await transfer(TRANSFER);
-    await expect(transfer(TRANSFER)).resolves.toMatchObject({ status: "POSTED" });
-
-    const [first, second] = keysOf(server);
-    expect(second).not.toBe(first);
-  });
-
-  it("are replaced when the ledger only repeats an old refusal, because the wallet may have been funded", async () => {
-    const repeated = declinedWith({ "Idempotency-Replayed": "true" });
-    const server = scriptFetch({ "POST /api/v1/transfers": [noConnection(), repeated, posted] });
-    const transfer = mount(useTransfer);
-
-    await transfer(TRANSFER);
-    await expect(transfer(TRANSFER)).resolves.toMatchObject({ status: "POSTED", isReplay: false });
-
-    const [first, second, third] = keysOf(server);
-    expect(second).toBe(first);
-    expect(third).not.toBe(first);
-  });
-
-  it.each<[string, Partial<Transfer>]>([
-    ["amount", { amount: 1 }],
-    ["source", { sourceWalletId: "c" }],
-    ["destination", { destinationWalletId: "c" }],
-    ["note", { note: "Rent" }],
-  ])("are replaced when the %s changes", async (_, change) => {
-    const server = scriptFetch({ "POST /api/v1/transfers": noConnection() });
-    const transfer = mount(useTransfer);
-
-    await transfer(TRANSFER);
-    await transfer({ ...TRANSFER, ...change });
-
-    const [first, second] = keysOf(server);
-    expect(second).not.toBe(first);
   });
 
   it("work the same way for top-ups", async () => {
@@ -311,10 +270,12 @@ describe("idempotency keys", () => {
     await topUp({ walletId: "a", amount: 50_000 });
     await topUp({ walletId: "a", amount: 50_000 });
     await topUp({ walletId: "b", amount: 50_000 });
+    openTopUps.settle({ walletId: "a", amount: 50_000 });
+    await topUp({ walletId: "a", amount: 50_000 });
 
-    const [first, second, third] = keysOf(server);
+    const [first, second, other, next] = keysOf(server);
     expect(second).toBe(first);
-    expect(third).not.toBe(first);
+    expect(new Set([first, other, next]).size).toBe(3);
   });
 
   it("are not sent again by themselves", async () => {

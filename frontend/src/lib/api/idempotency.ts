@@ -14,38 +14,56 @@ export function isOutcomeUnknown(error: unknown) {
 
 export interface Attempt {
   idempotencyKey: string;
-  /** Whether there was an earlier one without a clear answer. */
+  /** Whether the same payment was sent before, and nobody has seen what became of it. */
   isRepetition: boolean;
 }
 
-/** The keys of all payments without a clear answer. Somebody may leave the page and send one of them again later. */
-export const unanswered = new Map<string, string>();
+interface OpenPayment<Payment> {
+  payment: Payment;
+  idempotencyKey: string;
+  /** Somebody has decided to make another payment instead. */
+  isSetAside: boolean;
+}
 
 /**
- * Sends a payment with an idempotency key. It keeps the key for as long as its outcome is unknown, so sending it again cannot
- * move the money twice, whatever else was sent in the meantime. After a clear answer the same payment is a new one.
+ * The payments of one kind that were sent, but whose outcome nobody has seen yet. Sending one of them again uses the same
+ * idempotency key, so the money cannot move twice, whatever was done in the meantime. They are forgotten when the application is
+ * loaded again.
  */
-export async function submitOnce<Answer>(payment: object, send: (attempt: Attempt) => Promise<Answer>) {
-  const content = JSON.stringify(payment);
-  const isRepetition = unanswered.has(content);
-  const idempotencyKey = unanswered.get(content) ?? createKey();
-  unanswered.set(content, idempotencyKey);
+export class OpenPayments<Payment extends object> {
+  readonly #entries = new Map<string, OpenPayment<Payment>>();
 
-  const settle = () => {
-    // By now the same payment may have been sent again with another key.
-    if (unanswered.get(content) === idempotencyKey) {
-      unanswered.delete(content);
+  /** To be called for every request. */
+  begin(payment: Payment): Attempt {
+    const content = JSON.stringify(payment);
+    const open = this.#entries.get(content);
+    const idempotencyKey = open?.idempotencyKey ?? createKey();
+    this.#entries.set(content, { payment, idempotencyKey, isSetAside: false });
+    return { idempotencyKey, isRepetition: open !== undefined };
+  }
+
+  /** Somebody has seen a clear answer, so the next payment like this is a new one. */
+  settle(payment: Payment) {
+    this.#entries.delete(JSON.stringify(payment));
+  }
+
+  /** This one is not offered any more, but still recognized if somebody sends it again. */
+  setAside(payment: Payment) {
+    const open = this.#entries.get(JSON.stringify(payment));
+    if (open) {
+      open.isSetAside = true;
     }
-  };
-  try {
-    const answer = await send({ idempotencyKey, isRepetition });
-    settle();
-    return answer;
-  } catch (error) {
-    if (!isOutcomeUnknown(error)) {
-      settle();
-    }
-    throw error;
+  }
+
+  /** The one to try again before any other payment is made. */
+  find(isWanted: (payment: Payment) => boolean) {
+    return [...this.#entries.values()].findLast(({ payment, isSetAside }) => !isSetAside && isWanted(payment))
+      ?.payment;
+  }
+
+  /** What loading the application again does. */
+  clear() {
+    this.#entries.clear();
   }
 }
 

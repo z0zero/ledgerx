@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DockContext } from "@/components/shell/dock-context";
 import { Toaster } from "@/components/ui/sonner";
 import { Component } from "@/features/wallets/wallets-page";
-import { unanswered } from "@/lib/api/idempotency";
+import { openTopUps, openTransfers } from "@/lib/api/mutations";
 import { createQueryClient } from "@/lib/api/query-client";
 import type {
   Transaction,
@@ -193,10 +193,12 @@ const press = (name: string) => userEvent.click(screen.getByRole("button", { nam
 const history = (wallet: string) => screen.getByRole("table", { name: `Transactions in ${wallet}` });
 const panel = (name: string) => within(screen.getByRole("dialog", { name }));
 const amount = () => screen.getByRole("textbox", { name: "Amount" });
+const note = () => screen.getByRole("textbox", { name: "Note (optional)" });
 const keysOf = (requests: Request[]) => requests.map((request) => request.headers.get("Idempotency-Key"));
 
 beforeEach(() => {
-  unanswered.clear();
+  openTopUps.clear();
+  openTransfers.clear();
   // Panels cover the page, unless a test needs them next to it.
   stubMediaQueries();
 });
@@ -358,6 +360,28 @@ it("shows no old balance as the new one when an earlier attempt had already adde
   expect(screen.queryByText("New balance")).not.toBeInTheDocument();
 });
 
+it("offers a top-up without an answer again, but only for the same wallet", async () => {
+  await visit("/wallets", { [TOP_UP_A]: noConnection() });
+  await press("Add funds to Wallet A");
+  await userEvent.type(amount(), "50000{Enter}");
+  await screen.findByRole("button", { name: "Try again" });
+  await press("Close");
+
+  await press("Add funds to Wallet B");
+  expect(amount()).toHaveValue("");
+  await press("Close");
+  await press("Add funds to Wallet A");
+  expect(amount()).toHaveValue("50.000");
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "These funds may or may not have been added. It is safe to try again: they cannot be added twice.",
+  );
+
+  await press("New amount");
+  expect(amount()).toHaveValue("");
+  expect(amount()).toHaveFocus();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 it("leads a new user to a first wallet and then to its funds", async () => {
   const { address } = await visit("/wallets", {
     [WALLETS]: [listOf(), listOf(walletB)],
@@ -416,7 +440,7 @@ describe("a transfer", () => {
     );
 
     await userEvent.type(amount(), "0");
-    await userEvent.type(screen.getByRole("textbox", { name: "Note (optional)" }), "Rent");
+    await userEvent.type(note(), "Rent");
     expect(screen.getByRole("combobox", { name: "From" })).toBeDisabled();
     expect(screen.getByRole("combobox", { name: "To" })).toBeDisabled();
     await press("Try again");
@@ -499,34 +523,150 @@ describe("a transfer", () => {
     expect([sameBody, sameKey]).toEqual([body, key]);
   });
 
-  it("keeps its key until the outcome is known, whatever somebody does in the meantime", async () => {
-    const { server, leave } = await visit("/wallets", {
-      [TRANSFER]: [noConnection(), noConnection(), json(posted, { status: 201 }), json(posted, REPLAYED)],
-    });
-    await fillIn("25000");
+  /** Sends it, but the answer gets lost. */
+  async function lose(rupiah: string) {
+    await fillIn(rupiah);
     await send();
-    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(server.callsOf(TRANSFER)).toHaveLength(2));
-    await screen.findByRole("alert");
-    await userEvent.click(screen.getByText("Close"));
-    await fillIn("10000");
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    await send();
-    await screen.findByText("Transfer completed");
-    await leave();
-    await leave("/wallets");
-    await fillIn("25000");
-    await send();
+    await screen.findByRole("button", { name: "Try again" });
+  }
 
-    // Somebody may have meant this one as a second transfer, and may have moved other money since then.
-    expect(await screen.findByRole("heading", { name: "Already completed" })).toBeVisible();
+  const isRepeated = async (server: Awaited<ReturnType<typeof visit>>["server"]) => {
+    const attempts = server.callsOf(TRANSFER);
+    const bodies = await Promise.all(attempts.map((request) => request.text()));
+    return new Set(keysOf(attempts)).size === 1 && new Set(bodies).size === 1;
+  };
+
+  it("without an answer is offered again when somebody comes back later", async () => {
+    const { server, leave } = await visit("/wallets", {
+      [TRANSFER]: [noConnection(), json(posted, REPLAYED)],
+    });
+    await press("Transfer");
+    await userEvent.type(note(), "Rent");
+    await userEvent.type(amount(), "25000");
+    await send();
+    await screen.findByRole("button", { name: "Try again" });
+    await press("Close");
+    await leave();
+    await leave("/wallets?wallet=b");
+
+    await press("Transfer");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This transfer may or may not have gone through. It is safe to try again: the money cannot move twice.",
+    );
+    await userEvent.type(note(), " in March");
+    expect([amount(), note()].map((field) => (field as HTMLInputElement).value)).toEqual(["25.000", "Rent"]);
+    expect(screen.getByRole("combobox", { name: "From" })).toHaveTextContent("Wallet A");
+    await press("Try again");
+
+    expect(await screen.findByRole("heading", { name: "Already completed" })).toHaveFocus();
     expect(screen.getByText(/^An earlier attempt/)).toHaveTextContent(
       `An earlier attempt from ${formatTime(posted.createdAt)} had already gone through, so no money moved this time. The balances below are from that moment.`,
     );
-    const [first, second, other, last] = keysOf(server.callsOf(TRANSFER));
-    expect(first).toBeTruthy();
-    expect([second, last]).toEqual([first, first]);
+    expect(await isRepeated(server)).toBe(true);
+  });
+
+  it("whose answer nobody has seen is offered again, for example after signing in again", async () => {
+    const { reply, release } = heldBack(json(posted, { status: 201 }));
+    const { server, leave } = await visit("/wallets", { [TRANSFER]: [reply, json(posted, REPLAYED)] });
+    await fillIn("25000");
+    await send();
+    await leave("/", { replace: true });
+    release();
+    await leave("/wallets");
+
+    await press("Transfer");
+    await press("Try again");
+
+    expect(await screen.findByRole("heading", { name: "Already completed" })).toBeVisible();
+    expect(await isRepeated(server)).toBe(true);
+  });
+
+  it("keeps its key when the answer to an older attempt arrives in the meantime", async () => {
+    const older = heldBack(json(posted, { status: 201 }));
+    const newer = heldBack(noConnection());
+    const { server, leave } = await visit("/wallets", {
+      [TRANSFER]: [older.reply, newer.reply, json(posted, REPLAYED)],
+    });
+    await fillIn("25000");
+    await send();
+    await leave("/", { replace: true });
+    await leave("/wallets");
+    await press("Transfer");
+    await press("Try again");
+    await waitFor(() => expect(server.callsOf(TRANSFER)).toHaveLength(2));
+    older.release();
+    newer.release();
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("heading", { name: "Already completed" })).toBeVisible();
+    expect(await isRepeated(server)).toBe(true);
+  });
+
+  it("that was left behind is recognized when somebody sends it again", async () => {
+    const { server, leave } = await visit("/wallets", {
+      [TRANSFER]: [noConnection(), json(posted, { status: 201 }), json(posted, REPLAYED)],
+    });
+    await lose("25000");
+    await press("New transfer");
+    expect(amount()).toHaveFocus();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await userEvent.type(amount(), "10000");
+    await send();
+    await screen.findByRole("heading", { name: "Transfer completed" });
+    await leave();
+    await leave("/wallets");
+
+    await fillIn("25000");
+    await send();
+
+    expect(await screen.findByRole("heading", { name: "Already completed" })).toBeVisible();
+    const [first, other, last] = keysOf(server.callsOf(TRANSFER));
+    expect(last).toBe(first);
     expect(other).not.toBe(first);
+  });
+
+  it("is not offered again when one of its wallets is gone", async () => {
+    await visit("/wallets", {
+      [WALLETS]: [listOf(walletA, walletB), listOf(walletA, walletC)],
+      [TRANSFER]: noConnection(),
+    });
+    await lose("25000");
+    await waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "To" })).toHaveTextContent("Choose a wallet"),
+    );
+    await press("Close");
+    await press("Transfer");
+
+    expect(screen.getByRole("combobox", { name: "To" })).toHaveTextContent("Wallet C");
+    expect(amount()).toHaveValue("");
+  });
+
+  it("that had been declined gets a decision of its own when it is sent again", async () => {
+    const declinedBefore = problem(422, "INSUFFICIENT_FUNDS", {
+      transactionId: "t2",
+      requested: 25_000,
+      available: 0,
+      headers: { "Idempotency-Replayed": "true" },
+    });
+    const { server } = await visit("/wallets", {
+      [TRANSFER]: [noConnection(), declinedBefore, json(posted, { status: 201 })],
+    });
+    await lose("25000");
+    const titles = new Set<string | null>();
+    const observer = new MutationObserver(() =>
+      screen.queryAllByRole("heading", { level: 3 }).forEach(({ textContent }) => titles.add(textContent)),
+    );
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    await press("Try again");
+
+    await screen.findByRole("heading", { name: "Transfer completed" });
+    observer.disconnect();
+    // Nobody has to see the old refusal.
+    expect([...titles]).toEqual(["Transfer completed"]);
+    const [first, second, third] = keysOf(server.callsOf(TRANSFER));
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
   });
 
   it("keeps its result when the button that sent it was clicked twice", async () => {
