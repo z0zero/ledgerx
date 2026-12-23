@@ -10,9 +10,6 @@ import { useResetSandbox } from "@/lib/api/mutations";
 import { sessionStore, type SessionEvent } from "@/lib/api/session-store";
 import type { Session, UserProfile } from "@/lib/api/types";
 
-/** Long enough to look at a page that has just changed, and then at the reason for it. */
-const NOTICE_DURATION = 10_000;
-
 interface SessionProviderProps {
   /** Leaves an address that belongs to the previous user or to old wallets. Resolves when the start page is open. */
   openStartPage: () => Promise<void>;
@@ -80,12 +77,11 @@ export function SessionProvider({ openStartPage, children }: SessionProviderProp
     if (type === "account-changed") {
       setState({ status: "signed-in", user });
       void startOver();
-      toast("The account has changed", { description: describeChange(user), duration: NOTICE_DURATION });
+      toast("The account has changed", { description: describeChange(user) });
     } else if (user.kind === "DEMO") {
       changeTo({ status: "starting" });
       toast("Your demo session has ended", {
         description: "You get a new one with fresh wallets.",
-        duration: NOTICE_DURATION,
       });
     } else {
       changeTo({ status: "signed-out", user: null, expired: true });
@@ -132,7 +128,7 @@ export function SessionProvider({ openStartPage, children }: SessionProviderProp
 
     async resetSandbox() {
       await reset.mutateAsync();
-      toast.success("The sandbox was reset");
+      toast.success("The sandbox was reset", { duration: 4_000 });
       await startOver();
     },
   };

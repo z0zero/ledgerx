@@ -7,6 +7,8 @@ function Toaster(props: ToasterProps) {
     <Sonner
       theme="dark"
       position="bottom-center"
+      // Long enough to look at a page that has just changed, and then at the reason for it.
+      duration={10_000}
       // Above the tab bar on phones.
       mobileOffset={{ bottom: "6rem" }}
       icons={{
