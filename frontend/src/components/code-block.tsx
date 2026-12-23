@@ -21,17 +21,16 @@ export function CodeBlock({ code, language, label }: CodeBlockProps) {
         {label}
         <CopyButton value={code} label={`Copy ${label.toLowerCase()}`} />
       </figcaption>
-      {/* Identifiers are long. The focus lets keyboards scroll to their end. */}
-      <pre
-        role="region"
-        aria-label={label}
-        tabIndex={0}
-        className="overflow-x-auto border-t px-4.5 py-4 font-mono text-code -outline-offset-2"
-      >
+      <pre className="border-t px-4.5 py-4 font-mono text-code whitespace-pre-wrap">
         <code>
-          {tokenize(code, language).map(({ kind, text }, index) => (
-            <span key={index} className={colors[kind]}>
-              {text}
+          {tokenize(code, language).map((tokens, line) => (
+            // Values can be longer than the panel is wide. What does not fit goes on below, indented.
+            <span key={line} className="block pl-[4ch] -indent-[4ch] wrap-anywhere">
+              {tokens.map(({ kind, text }, index) => (
+                <span key={index} className={colors[kind]}>
+                  {text}
+                </span>
+              ))}
             </span>
           ))}
         </code>

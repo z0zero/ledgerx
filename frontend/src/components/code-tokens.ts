@@ -9,13 +9,14 @@ export interface CodeToken {
 const JSON_TOKEN =
   /(?<name>"(?:[^"\\]|\\.)*"(?=\s*:))|(?<punctuation>[{}[\],:]+)|"(?:[^"\\]|\\.)*"|[^"{}[\],:]+|"/g;
 
-/** Splits code into tokens for coloring. Joined together they are the same text again, whatever the input. */
-export function tokenize(code: string, language: CodeLanguage): CodeToken[] {
-  return language === "json" ? jsonTokens(code) : httpTokens(code);
+/** Splits code into lines, and lines into tokens for coloring. Joined together they are the same text again. */
+export function tokenize(code: string, language: CodeLanguage): CodeToken[][] {
+  const lines = code.split(/(?<=\n)/);
+  return language === "json" ? lines.map(jsonTokens) : lines.map(httpTokens);
 }
 
-function jsonTokens(code: string): CodeToken[] {
-  return Array.from(code.matchAll(JSON_TOKEN), ({ 0: text, groups }) => {
+function jsonTokens(line: string): CodeToken[] {
+  return Array.from(line.matchAll(JSON_TOKEN), ({ 0: text, groups }) => {
     if (groups?.name) {
       return { kind: "name", text };
     }
@@ -23,17 +24,15 @@ function jsonTokens(code: string): CodeToken[] {
   });
 }
 
-function httpTokens(message: string): CodeToken[] {
-  return message.split(/(?<=\n)/).flatMap((line, index) => {
-    const colon = line.indexOf(":");
-    // The first line is the request or the status, and may contain a colon as well.
-    if (index === 0 || colon === -1) {
-      return [{ kind: "value", text: line }];
-    }
-    return [
-      { kind: "name", text: line.slice(0, colon) },
-      { kind: "punctuation", text: ":" },
-      { kind: "value", text: line.slice(colon + 1) },
-    ];
-  });
+function httpTokens(line: string, index: number): CodeToken[] {
+  const colon = line.indexOf(":");
+  // The first line is the request or the status, and may contain a colon as well.
+  if (index === 0 || colon === -1) {
+    return [{ kind: "value", text: line }];
+  }
+  return [
+    { kind: "name", text: line.slice(0, colon) },
+    { kind: "punctuation", text: ":" },
+    { kind: "value", text: line.slice(colon + 1) },
+  ];
 }
