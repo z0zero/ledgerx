@@ -67,6 +67,5 @@ class MoneyTest {
     void comparesByAmount() {
         assertThat(Money.of(1).isLessThan(Money.of(2))).isTrue();
         assertThat(Money.of(2).isLessThan(Money.of(2))).isFalse();
-        assertThat(Money.of(3)).isGreaterThan(Money.of(2));
     }
 }

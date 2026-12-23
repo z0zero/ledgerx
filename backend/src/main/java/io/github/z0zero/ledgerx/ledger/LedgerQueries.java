@@ -42,15 +42,12 @@ public class LedgerQueries {
     }
 
     public Optional<Transaction> find(UUID workspaceId, UUID transactionId) {
-        return jdbc
-                .sql(SELECT_TRANSACTIONS + " where t.workspace_id = :workspaceId and t.id = :id")
+        return jdbc.sql(SELECT_TRANSACTIONS + " where t.workspace_id = :workspaceId and t.id = :id")
                 .param("workspaceId", workspaceId)
                 .param("id", transactionId)
                 .query(LedgerQueries::toTransactionWithoutEntries)
-                .list()
-                .stream()
-                .map(transaction -> withEntries(List.of(transaction)).getFirst())
-                .findFirst();
+                .optional()
+                .map(transaction -> withEntries(List.of(transaction)).getFirst());
     }
 
     /** Newest first. */

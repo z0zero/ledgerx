@@ -1,6 +1,7 @@
 package io.github.z0zero.ledgerx.wallet;
 
 import io.github.z0zero.ledgerx.ledger.Accounts;
+import io.github.z0zero.ledgerx.shared.money.Money;
 import io.github.z0zero.ledgerx.shared.web.ApiException;
 import io.github.z0zero.ledgerx.shared.web.ErrorCode;
 import io.github.z0zero.ledgerx.wallet.WalletEntity.Purpose;
@@ -19,8 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class Wallets {
 
     static final int MAX_WALLETS = 20;
-
-    private static final String CURRENCY = "IDR";
 
     private final WalletRepository wallets;
     private final Accounts accounts;
@@ -105,6 +104,6 @@ public class Wallets {
     }
 
     private static Wallet toWallet(WalletEntity wallet, long balance) {
-        return new Wallet(wallet.getId(), wallet.name(), balance, CURRENCY, wallet.createdAt());
+        return new Wallet(wallet.getId(), wallet.name(), balance, Money.CURRENCY, wallet.createdAt());
     }
 }

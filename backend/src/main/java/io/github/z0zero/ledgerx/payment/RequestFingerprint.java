@@ -1,9 +1,6 @@
 package io.github.z0zero.ledgerx.payment;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
+import io.github.z0zero.ledgerx.shared.Sha256;
 import java.util.UUID;
 
 /**
@@ -23,12 +20,6 @@ record RequestFingerprint(String value) {
     }
 
     private static RequestFingerprint hash(String canonicalRequest) {
-        try {
-            byte[] digest =
-                    MessageDigest.getInstance("SHA-256").digest(canonicalRequest.getBytes(StandardCharsets.UTF_8));
-            return new RequestFingerprint(HexFormat.of().formatHex(digest));
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("Every Java platform provides SHA-256", exception);
-        }
+        return new RequestFingerprint(Sha256.of(canonicalRequest));
     }
 }

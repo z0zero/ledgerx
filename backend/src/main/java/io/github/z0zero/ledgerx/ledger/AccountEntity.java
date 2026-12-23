@@ -18,8 +18,6 @@ import java.util.UUID;
 @Table(name = "ledger_account")
 class AccountEntity extends AssignedIdEntity {
 
-    static final String CURRENCY = "IDR";
-
     @Column(updatable = false)
     private UUID workspaceId;
 
@@ -49,7 +47,7 @@ class AccountEntity extends AssignedIdEntity {
         this.kind = kind;
         this.name = name;
         this.origin = origin;
-        this.currency = CURRENCY;
+        this.currency = Money.CURRENCY;
         this.balance = Money.ZERO;
         this.createdAt = createdAt;
     }

@@ -6,7 +6,10 @@ import java.util.Locale;
  * A non-negative amount of whole rupiah, the smallest unit the ledger knows. Arithmetic is exact: results outside the
  * supported range are rejected, never wrapped or rounded.
  */
-public record Money(long amount) implements Comparable<Money> {
+public record Money(long amount) {
+
+    /** The only currency, so amounts of different currencies cannot meet. */
+    public static final String CURRENCY = "IDR";
 
     /** Largest integer that every JSON consumer can represent exactly (2^53 - 1). */
     public static final long MAX_AMOUNT = 9_007_199_254_740_991L;
@@ -43,11 +46,6 @@ public record Money(long amount) implements Comparable<Money> {
     /** Indonesian notation regardless of the server locale, for example {@code Rp100.000}. */
     public String format() {
         return "Rp" + String.format(Locale.ROOT, "%,d", amount).replace(',', '.');
-    }
-
-    @Override
-    public int compareTo(Money other) {
-        return Long.compare(amount, other.amount);
     }
 
     @Override

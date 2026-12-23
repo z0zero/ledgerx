@@ -60,7 +60,7 @@ class TransactionEntity extends AssignedIdEntity {
         this.status = status;
         this.declineReason = declineReason;
         this.amount = command.amount();
-        this.currency = AccountEntity.CURRENCY;
+        this.currency = Money.CURRENCY;
         this.debitAccountId = command.debitAccountId();
         this.creditAccountId = command.creditAccountId();
         this.availableBalance = availableBalance;

@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The only component that changes balances. It always runs inside the transaction of its caller, so a money movement commits
+ * The only component that moves money. It always runs inside the transaction of its caller, so a money movement commits
  * or rolls back together with whatever belongs to it, such as the idempotency claim.
  */
 @Service
@@ -114,7 +114,7 @@ public class PostingEngine {
                 transaction.status(),
                 transaction.declineReason(),
                 command.amount().amount(),
-                AccountEntity.CURRENCY,
+                Money.CURRENCY,
                 debited.toRef(),
                 credited.toRef(),
                 transaction.availableBalance() == null
