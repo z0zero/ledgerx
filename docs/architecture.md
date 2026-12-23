@@ -229,8 +229,8 @@ a second person. The rules that PostgreSQL enforces beyond keys are listed in
 
 - Requests are denied by default. Public are only the auth endpoints, the health check and, in sandbox mode, the API
   documentation.
-- Every query starts from the active workspace of the authenticated user. Data of others is answered with 404, exactly
-  like data that does not exist.
+- Whatever a request asks for is looked up in the active workspace of the authenticated user. Data of others is answered
+  with 404, exactly like data that does not exist.
 - Access tokens carry scopes: `wallet` for the own wallets and ledger, `sandbox` for sandbox features. The scope
   `simulation`, which allows fault injection, exists only in tokens that the simulation engine creates for itself. They
   are never returned or stored.
