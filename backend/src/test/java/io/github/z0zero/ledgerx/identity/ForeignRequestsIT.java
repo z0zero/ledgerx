@@ -29,7 +29,7 @@ class ForeignRequestsIT extends IntegrationTest {
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
     @ParameterizedTest
-    @ValueSource(strings = {"register", "login", "refresh", "logout"})
+    @ValueSource(strings = {"register", "login", "demo", "refresh", "logout"})
     void nothingButJsonReachesTheAuthEndpoints(String endpoint) throws Exception {
         String email = UUID.randomUUID() + "@example.com";
         Browser victim = new Browser(port);

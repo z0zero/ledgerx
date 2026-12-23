@@ -185,10 +185,12 @@ class AuthenticationIT extends IntegrationTest {
         browser.login(email, PASSWORD);
         String second = browser.sessionToken();
         browser.register("Budi", uniqueEmail(), PASSWORD);
+        String third = browser.sessionToken();
+        browser.startDemo();
 
         assertThat(browser.refresh().getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(otherBrowser.refresh().getStatusCode()).isEqualTo(HttpStatus.OK);
-        for (String ended : List.of(first, second)) {
+        for (String ended : List.of(first, second, third)) {
             browser.useSessionToken(ended);
             assertThat(codeOf(browser.refresh())).isEqualTo(ErrorCode.SESSION_EXPIRED.name());
         }
@@ -226,10 +228,11 @@ class AuthenticationIT extends IntegrationTest {
 
         assertThat(codeOf(nobody.get(ME))).isEqualTo(ErrorCode.UNAUTHENTICATED.name());
         assertThat(codeOf(nobody.get("/api/v1/wallets"))).isEqualTo(ErrorCode.UNAUTHENTICATED.name());
+        assertThat(codeOf(nobody.post("/api/v1/sandbox/reset", Map.of()))).isEqualTo(ErrorCode.UNAUTHENTICATED.name());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/register", "/login", "/refresh", "/logout"})
+    @ValueSource(strings = {"/register", "/login", "/demo", "/refresh", "/logout"})
     void unknownInputIsRefused(String endpoint) {
         ResponseEntity<JsonNode> response = browser.post(endpoint, Map.of("unexpected", true));
 
@@ -245,6 +248,7 @@ class AuthenticationIT extends IntegrationTest {
         assertThat(scopeOf(registered)).isEqualTo("wallet sandbox");
         assertThat(scopeOf(browser.refresh())).isEqualTo("wallet sandbox");
         assertThat(scopeOf(browser.login(email, PASSWORD))).isEqualTo("wallet sandbox");
+        assertThat(scopeOf(browser.startDemo())).isEqualTo("wallet sandbox");
     }
 
     private String insertSession(UUID userId, Duration remaining) {

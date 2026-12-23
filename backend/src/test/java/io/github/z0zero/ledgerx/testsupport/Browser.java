@@ -42,6 +42,10 @@ public final class Browser {
                 .build();
     }
 
+    public ResponseEntity<JsonNode> startDemo() {
+        return post("/demo", Map.of());
+    }
+
     public ResponseEntity<JsonNode> register(String displayName, String email, String password) {
         return post("/register", Map.of("displayName", displayName, "email", email, "password", password));
     }

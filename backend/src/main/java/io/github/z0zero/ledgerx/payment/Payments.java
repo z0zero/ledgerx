@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 /** Moves money exactly once per idempotency key. The claim and the movement share one database transaction. */
 @Service
 @Transactional
-class Payments {
+public class Payments {
 
     private final WorkspaceService workspaces;
     private final Wallets wallets;
@@ -45,7 +45,7 @@ class Payments {
         this.claims = claims;
     }
 
-    PaymentResult topUp(UUID userId, UUID walletId, Money amount, IdempotencyKey key, String requestId) {
+    public PaymentResult topUp(UUID userId, UUID walletId, Money amount, IdempotencyKey key, String requestId) {
         UUID workspaceId = workspaces.requireActive(userId);
         if (wallets.requireSimulationRunOf(workspaceId, walletId).isPresent()) {
             throw simulationWallet();
