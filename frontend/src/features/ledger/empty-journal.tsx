@@ -40,7 +40,7 @@ export function EmptyJournal({ view, onClear }: EmptyJournalProps) {
 function EmptyRun({ run, onClear }: { run: Uuid; onClear: () => void }) {
   const { data, isError } = useQuery(simulationRunQuery(run));
   if (!data && !isError) {
-    return <Skeleton className="mx-1.5 h-40" />;
+    return <Skeleton className="mx-inset h-40" />;
   }
   return (
     <EmptyState

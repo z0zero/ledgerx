@@ -26,12 +26,12 @@ export function ExpectedVersusActual({ run }: { run: SimulationRun }) {
         }
       />
       {segments.length > 0 && (
-        <div className="mt-5 grid gap-6 px-1.5">
+        <div className="mt-5 grid gap-6 px-inset">
           <SegmentBar segments={segments} label={label} />
           <SegmentLegend items={legend} />
         </div>
       )}
-      <Table caption="Expected vs. actual" className="mt-9 max-md:mt-4 @xl:table-fixed">
+      <Table caption="Expected vs. actual" className="mt-4 @xl:mt-9 @xl:table-fixed">
         <TableHeader>
           <TableRow>
             <TableHead className="w-1/2">Check</TableHead>

@@ -45,7 +45,7 @@ function ActivityList({ items }: { items: ActivityItem[] }) {
     );
   }
   return (
-    <div className="@container px-1.5">
+    <div className="@container px-inset">
       {/* All rows share the columns of the list. In a narrow container each row has two lines of its own instead. */}
       <ul
         aria-label="Recent activity"
@@ -109,11 +109,11 @@ function ActivityRow({ item }: { item: ActivityItem }) {
 
 function ActivitySkeleton() {
   return (
-    <div className="px-1.5">
+    <div className="@container px-inset">
       {[1, 2, 3].map((row) => (
         <div
           key={row}
-          className="flex h-15.25 items-center gap-9 border-b border-divider pr-3.5 pl-4 max-md:h-23.25"
+          className="flex h-23.25 items-center gap-9 border-b border-divider pr-3.5 pl-4 @xl:h-15.25"
         >
           <Skeleton className="size-7.5" />
           <Skeleton className="h-6 grow" />

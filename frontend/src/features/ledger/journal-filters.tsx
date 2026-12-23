@@ -18,7 +18,7 @@ interface JournalFiltersProps {
 
 export function JournalFilters({ view, onChange, onRemove }: JournalFiltersProps) {
   return (
-    <div role="search" aria-label="Transactions" className="flex flex-wrap gap-3 px-1.5">
+    <div role="search" aria-label="Transactions" className="flex flex-wrap gap-3 px-inset">
       <SearchField
         value={view.query}
         onSearch={(query) => onChange(withFilter(view, { query }), { replace: true })}

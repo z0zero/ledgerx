@@ -10,7 +10,7 @@ export function ExpectedOutcome({ preview }: { preview: SimulationPreview }) {
   return (
     <Section>
       <SectionHeading title="Expected outcome" />
-      <div className="mt-1.5 grid gap-6 px-1.5">
+      <div className="mt-1.5 grid gap-6 px-inset">
         <p className="text-subtitle text-muted-foreground">{basis}</p>
         {segments.length > 0 && <SegmentBar segments={segments} label={label} />}
         {legend.length > 0 && <SegmentLegend items={legend} />}

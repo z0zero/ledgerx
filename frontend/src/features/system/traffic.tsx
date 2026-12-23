@@ -29,7 +29,7 @@ export function Traffic({ metrics }: { metrics: SystemMetrics | undefined }) {
           </div>
         }
       />
-      <div className="mx-1.5">
+      <div className="mx-inset">
         <dl className="mt-5 grid gap-x-6 gap-y-5 @xs:grid-cols-2 @4xl:grid-cols-4">
           <Figure label="Requests" hint={traffic && `${formatRate(traffic.requestsPerSecond)} per second`}>
             <PendingText text={traffic && formatCount(traffic.requests)} className="w-34" />

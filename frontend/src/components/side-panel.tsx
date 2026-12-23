@@ -108,7 +108,7 @@ function PanelContent({ heading, title, subtitle, onClose, footer, openerRef, ch
           size="icon"
           aria-label="Close"
           onClick={onClose}
-          className="-mt-1 text-foreground"
+          className="-mt-1 text-foreground max-md:-mt-2.25"
         >
           <X aria-hidden className="size-8.5" strokeWidth={1.35} />
         </Button>

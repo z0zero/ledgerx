@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 // The sizes also set the size of an icon, unless the icon brings its own.
 const buttonVariants = cva(
-  "relative inline-flex shrink-0 items-center justify-center rounded-control font-medium whitespace-nowrap transition-colors duration-150 select-none disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress touch:min-h-touch [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "relative inline-flex shrink-0 items-center justify-center rounded-control font-medium whitespace-nowrap transition-colors duration-150 select-none active:brightness-90 disabled:pointer-events-none disabled:opacity-50 aria-busy:cursor-progress touch:min-h-touch [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {

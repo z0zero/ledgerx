@@ -8,7 +8,7 @@ interface SectionHeadingProps {
 
 export function SectionHeading({ title, aside }: SectionHeadingProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-1.5">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-inset">
       <h2 className="text-section font-semibold">{title}</h2>
       {aside}
     </div>

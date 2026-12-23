@@ -17,7 +17,18 @@ const theme = {
     "overline",
     "code",
   ],
-  spacing: ["sidebar", "page-top", "page-start", "page-end", "card", "button", "panel", "dock", "touch"],
+  spacing: [
+    "sidebar",
+    "page-top",
+    "page-start",
+    "page-end",
+    "card",
+    "button",
+    "inset",
+    "panel",
+    "dock",
+    "touch",
+  ],
   radius: ["card", "control"],
 };
 

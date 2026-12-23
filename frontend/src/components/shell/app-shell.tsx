@@ -29,7 +29,7 @@ export function AppShell({ user, children, ...actions }: AppShellProps) {
             event.preventDefault();
             main.current?.focus();
           }}
-          className="sr-only z-50 rounded-control bg-primary px-6 py-3 text-body font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
+          className="fixed top-4 left-4 z-50 rounded-control bg-primary px-6 py-3 text-body font-medium text-primary-foreground not-focus:sr-only"
         >
           Skip to content
         </a>

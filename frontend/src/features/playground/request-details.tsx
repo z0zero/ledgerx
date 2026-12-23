@@ -87,7 +87,7 @@ export function RequestDetails({ run, selected, onSelect }: RequestDetailsProps)
         </TableBody>
       </Table>
       {isLong && (
-        <Button variant="link" size="compact" onClick={toggleList} className="mt-3 ml-1.5">
+        <Button variant="link" size="compact" onClick={toggleList} className="mt-3 ml-inset">
           {isComplete ? "Show fewer" : `Show all ${formatCount(requests.length)} requests`}
         </Button>
       )}

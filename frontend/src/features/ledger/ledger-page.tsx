@@ -59,7 +59,7 @@ export function Component() {
             )
           }
         />
-        <p className="mt-1 px-1.5 text-label text-pretty text-muted-foreground">
+        <p className="mt-1 px-inset text-label text-pretty text-muted-foreground">
           Every amount appears twice: as a debit where it comes from and as a credit where it goes.
         </p>
         <div className="mt-6 mb-7">
@@ -95,7 +95,7 @@ export function Component() {
           </div>
         )}
         {data && (
-          <div className="mt-6 px-1.5">
+          <div className="mt-6 px-inset">
             <Pagination
               page={view.page}
               size={data.size}

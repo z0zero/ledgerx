@@ -30,7 +30,7 @@ export function TransactionEngine({ transactions }: { transactions: Counters | u
         title="Transaction engine"
         aside={<p className="text-label text-muted-foreground">Since server start</p>}
       />
-      <dl className="mx-1.5 mt-3 @4xl:row-span-5 @4xl:mt-0 @4xl:grid @4xl:grid-rows-subgrid">
+      <dl className="mx-inset mt-3 @4xl:row-span-5 @4xl:mt-0 @4xl:grid @4xl:grid-rows-subgrid">
         {counters.map(({ id, name, explanation }) => (
           <Reading key={id} name={name} count={transactions?.[id]} explanation={explanation} />
         ))}

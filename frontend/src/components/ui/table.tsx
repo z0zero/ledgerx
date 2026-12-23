@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 function Table({ caption, className, children, ...props }: ComponentProps<"table"> & { caption: string }) {
   return (
-    <div className="@container px-1.5">
+    <div className="@container px-inset">
       <table
         role="table"
         className={cn("block w-full border-separate border-spacing-0 @xl:table", className)}
@@ -37,7 +37,7 @@ function TableBody({ className, ...props }: ComponentProps<"tbody">) {
  */
 const selectedRow = cn(
   "bg-selected shadow-[--spacing(-1.5)_0_var(--indigo)] @xl:shadow-none @xl:*:relative",
-  "@xl:*:first:before:absolute @xl:*:first:before:-inset-y-px @xl:*:first:before:-left-1.5 @xl:*:first:before:w-1.25 @xl:*:first:before:rounded-l-control @xl:*:first:before:bg-indigo",
+  "@xl:*:first:before:absolute @xl:*:first:before:-inset-y-px @xl:*:first:before:-left-1.5 @xl:*:first:before:w-1.5 @xl:*:first:before:rounded-l-control @xl:*:first:before:bg-indigo",
   "@xl:*:last:after:absolute @xl:*:last:after:-inset-y-px @xl:*:last:after:-right-1.5 @xl:*:last:after:w-1.5 @xl:*:last:after:rounded-r-control @xl:*:last:after:bg-selected",
 );
 
@@ -68,7 +68,7 @@ function TableHead({ className, ...props }: ComponentProps<"th">) {
       role="columnheader"
       scope="col"
       className={cn(
-        "border-b border-divider pr-4 pb-4.5 text-left text-overline font-medium tracking-[0.08em] text-muted-foreground uppercase first:pl-4",
+        "border-b border-divider pr-4 pb-4.5 text-left text-overline font-medium tracking-[0.12em] text-muted-foreground uppercase first:pl-4",
         className,
       )}
       {...props}

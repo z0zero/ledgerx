@@ -50,10 +50,10 @@ export function ConnectionPool({ pool }: { pool: Pool | undefined }) {
           </div>
         }
       />
-      <div className="mx-1.5 pt-6 pb-3 @4xl:self-center @4xl:py-0">
+      <div className="mx-inset pt-6 pb-3 @4xl:self-center @4xl:py-0">
         {counts ? <ConnectionBar counts={counts} /> : <Skeleton className="h-14" />}
       </div>
-      <dl className="mx-1.5 @4xl:row-span-4 @4xl:grid @4xl:grid-rows-subgrid">
+      <dl className="mx-inset @4xl:row-span-4 @4xl:grid @4xl:grid-rows-subgrid">
         {states.map(({ id, color, name, explanation }) => (
           <Reading
             key={id}

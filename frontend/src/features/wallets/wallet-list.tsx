@@ -7,7 +7,7 @@ import type { Uuid, Wallet } from "@/lib/api/types";
 import { formatRupiah } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const row = "relative mx-1.5 flex min-h-18.5 items-center border-b border-divider";
+const row = "relative mx-inset flex min-h-18.5 items-center border-b border-divider";
 
 /** Name and balance side by side, or below each other in narrow containers. */
 const content =

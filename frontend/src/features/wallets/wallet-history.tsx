@@ -100,7 +100,7 @@ export function WalletHistory({ wallet, view, onAddFunds }: WalletHistoryProps) 
           </Table>
         </div>
       )}
-      <div className="mt-6 px-1.5">
+      <div className="mt-6 px-inset">
         <Pagination
           page={view.page}
           size={PAGE_SIZE}
@@ -199,7 +199,7 @@ function HistoryRow({ transaction }: { transaction: WalletTransaction }) {
 export function WalletHistorySkeleton() {
   return (
     <section className="mt-12">
-      <div className="mx-1.5 flex h-lh items-center text-section">
+      <div className="mx-inset flex h-lh items-center text-section">
         <Skeleton className="h-7 w-88" />
       </div>
       <div className="mt-6">
