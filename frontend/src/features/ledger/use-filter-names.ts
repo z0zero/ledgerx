@@ -6,7 +6,8 @@ import type { Uuid } from "@/lib/api/types";
 
 /*
  * A link only carries the id of a run or an account. The name is part of every transaction it took part in. If there is none,
- * for example after a run whose requests were all blocked, the run or the wallet itself is asked.
+ * for example after a run whose requests were all blocked, the run or the wallet itself is asked. It does not know the complete
+ * name, so even when it is at hand it has to wait. Otherwise the filter would grow a moment later and push the journal down.
  */
 
 export interface FilterName {
@@ -18,8 +19,9 @@ export interface FilterName {
 
 export function useRunName(run: Uuid): FilterName {
   const newest = useQuery(transactionsQuery({ runId: run, size: 1 }));
-  const lookup = useQuery({ ...simulationRunQuery(run), enabled: newest.data?.totalItems === 0 });
-  const name = newest.data?.items[0]?.origin ?? (lookup.data && `Run ${lookup.data.number}`);
+  const isUnused = newest.data?.totalItems === 0;
+  const lookup = useQuery({ ...simulationRunQuery(run), enabled: isUnused });
+  const name = isUnused ? lookup.data && `Run ${lookup.data.number}` : newest.data?.items[0]?.origin;
   return {
     name: name ?? (newest.isError || lookup.isError ? "One simulation run" : undefined),
     isMissing: hasCode(lookup.error, "SIMULATION_NOT_FOUND"),
@@ -28,9 +30,10 @@ export function useRunName(run: Uuid): FilterName {
 
 export function useAccountName(account: Uuid): FilterName {
   const newest = useQuery(transactionsQuery({ accountId: account, size: 1 }));
-  const lookup = useQuery({ ...walletQuery(account), enabled: newest.data?.totalItems === 0 });
+  const isUnused = newest.data?.totalItems === 0;
+  const lookup = useQuery({ ...walletQuery(account), enabled: isUnused });
   const [transaction] = newest.data?.items ?? [];
-  const name = transaction ? accountName(transaction, account) : lookup.data?.name;
+  const name = isUnused ? lookup.data?.name : transaction && accountName(transaction, account);
   return {
     name: name ?? (newest.isError || lookup.isError ? "One account" : undefined),
     isMissing: hasCode(lookup.error, "WALLET_NOT_FOUND"),

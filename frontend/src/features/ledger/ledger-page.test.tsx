@@ -6,10 +6,11 @@ import { RouterProvider } from "react-router/dom";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Component } from "@/features/ledger/ledger-page";
 import { declinedTransferOf, transferOf } from "@/features/ledger/transaction-fixtures";
+import { queryKeys } from "@/lib/api/queries";
 import { createQueryClient } from "@/lib/api/query-client";
 import type { Transaction } from "@/lib/api/types";
 import { stubMediaQueries } from "@/test/media-queries";
-import { json, problem, scriptFetch, type Reply } from "@/test/scripted-fetch";
+import { heldBack, json, problem, scriptFetch, type Reply } from "@/test/scripted-fetch";
 
 const SEARCH = "GET /api/v1/ledger/transactions";
 const RECONCILIATION = "GET /api/v1/ledger/reconciliation";
@@ -37,7 +38,7 @@ function found(items: Transaction[], totalItems = items.length): Reply {
   };
 }
 
-function renderLedger(search = "") {
+function renderLedger(search = "", queryClient = createQueryClient()) {
   const router = createMemoryRouter(
     [
       { path: "/ledger", Component },
@@ -46,7 +47,7 @@ function renderLedger(search = "") {
     { initialEntries: ["/", `/ledger${search}`] },
   );
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
@@ -104,6 +105,27 @@ it("tells an existing run without transactions from a search without results", a
 
   expect(await screen.findByText("Run 3 recorded no transactions.")).toBeVisible();
   expect(screen.getByRole("button", { name: "Remove filter Run 3" })).toBeVisible();
+});
+
+it("waits for the complete name of a run although its number is known", async () => {
+  const run = "01a2a208-0000-7000-8000-000000000003";
+  const transactions = found([transferOf({ origin: "Run 3 · Concurrent transfers" })]);
+  const name = heldBack(transactions);
+  const isAboutName = ({ url }: Request) => new URL(url).searchParams.get("size") === "1";
+  scriptFetch({
+    [RECONCILIATION]: balanced,
+    [SEARCH]: (request) => (isAboutName(request) ? name.reply : transactions)(request),
+  });
+  const queryClient = createQueryClient();
+  queryClient.setQueryData(queryKeys.run(run), { id: run, number: 3 });
+  renderLedger(`?run=${run}`, queryClient);
+
+  expect(await transaction()).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Remove filter/ })).not.toBeInTheDocument();
+  name.release();
+  expect(
+    await screen.findByRole("button", { name: "Remove filter Run 3 · Concurrent transfers" }),
+  ).toBeVisible();
 });
 
 it("keeps the last results when a check fails, and says how old they are", async () => {

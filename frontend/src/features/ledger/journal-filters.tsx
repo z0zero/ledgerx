@@ -125,7 +125,7 @@ function LinkedFilter({ what, name, isMissing, rest, onRemove }: LinkedFilterPro
     return <Unavailable what={what} to={{ search: searchOf(rest) }} />;
   }
   if (!name) {
-    return <Skeleton className="h-11 w-80 max-w-full" />;
+    return <Skeleton className="h-11 w-80 max-w-full touch:min-h-touch" />;
   }
   return (
     <span className="inline-flex h-11 max-w-full items-center rounded-control bg-highlight pl-4 text-label touch:min-h-touch">
