@@ -54,6 +54,7 @@ class RegistrationIT extends IntegrationTest {
                 arguments("password", null),
                 arguments("password", ""),
                 arguments("password", "x".repeat(9)),
+                arguments("password", "é".repeat(9)),
                 arguments("password", "x".repeat(73)),
                 // 37 characters, but 74 bytes
                 arguments("password", "é".repeat(37)));
@@ -79,7 +80,7 @@ class RegistrationIT extends IntegrationTest {
         return Stream.of(
                 arguments("A", UUID.randomUUID() + "@example.com", "x".repeat(10)),
                 arguments("x".repeat(60), longestEmail(), "x".repeat(72)),
-                arguments("Ayu", UUID.randomUUID() + "@example.com", "é".repeat(5)),
+                arguments("Ayu", UUID.randomUUID() + "@example.com", "é".repeat(10)),
                 arguments("Ayu", UUID.randomUUID() + "@example.com", "é".repeat(36)),
                 arguments("Ayu", UUID.randomUUID() + "@example.com", "  spaces count  "));
     }

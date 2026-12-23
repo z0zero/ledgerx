@@ -34,13 +34,12 @@ function checkEmail(email: string) {
   return /^[^\s@]+@[^\s@]+$/.test(email.trim()) ? undefined : "Enter a valid email address.";
 }
 
-/** The server measures passwords in bytes, because that is what its hash function limits. */
+/** The upper limit is measured in bytes, because that is what the hash function of the server limits. */
 function checkNewPassword(password: string) {
-  const size = new TextEncoder().encode(password).length;
-  if (size < 10) {
+  if (Array.from(password).length < 10) {
     return "Use at least 10 characters.";
   }
-  return size > 72
+  return new TextEncoder().encode(password).length > 72
     ? "Use at most 72 characters. Accented letters and emoji count more than once."
     : undefined;
 }

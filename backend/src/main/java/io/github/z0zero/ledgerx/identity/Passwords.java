@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 @Component
 class Passwords {
 
-    static final int MIN_BYTES = 10;
+    static final int MIN_CHARACTERS = 10;
 
     /** BCrypt ignores everything after it. */
     static final int MAX_BYTES = 72;
@@ -40,8 +40,12 @@ class Passwords {
         this.hashOfNobody = encoder.encode(UUID.randomUUID().toString());
     }
 
-    static int sizeOf(String password) {
-        return password.getBytes(StandardCharsets.UTF_8).length;
+    static boolean isAcceptable(String password) {
+        return password.codePointCount(0, password.length()) >= MIN_CHARACTERS && isReadCompletely(password);
+    }
+
+    private static boolean isReadCompletely(String password) {
+        return password.getBytes(StandardCharsets.UTF_8).length <= MAX_BYTES;
     }
 
     String hash(String password) {
@@ -56,7 +60,7 @@ class Passwords {
      */
     boolean matches(String password, @Nullable String hash) {
         boolean matches = withPermit(() -> encoder.matches(password, hash == null ? hashOfNobody : hash));
-        return matches && hash != null && sizeOf(password) <= MAX_BYTES;
+        return matches && hash != null && isReadCompletely(password);
     }
 
     private <T> T withPermit(Supplier<T> computation) {

@@ -25,6 +25,8 @@ describe("the fields of an account", () => {
 
   it.each([
     ["123456789", "Use at least 10 characters."],
+    // 9 characters, although JavaScript counts 18 and the hash function 36.
+    ["\u{1F511}".repeat(9), "Use at least 10 characters."],
     ["1234567890", undefined],
     ["a".repeat(72), undefined],
     ["a".repeat(73), /^Use at most 72 characters\./],

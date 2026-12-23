@@ -49,7 +49,8 @@ class AuthController {
             @EmailAddress @Schema(format = "email", maxLength = 254)
             String email,
 
-            @NewPassword @Schema(format = "password", minLength = Passwords.MIN_BYTES, maxLength = Passwords.MAX_BYTES)
+            @NewPassword
+            @Schema(format = "password", minLength = Passwords.MIN_CHARACTERS, maxLength = Passwords.MAX_BYTES)
             String password) {
 
         RegisterRequest {

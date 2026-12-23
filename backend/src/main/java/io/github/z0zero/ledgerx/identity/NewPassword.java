@@ -11,7 +11,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-/** A password that somebody may choose. Its size is measured in UTF-8 bytes, because that is what BCrypt limits. */
+/** A password that somebody may choose. Characters protect it, but BCrypt limits its bytes. */
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = NewPassword.Validator.class)
@@ -19,7 +19,8 @@ import java.lang.annotation.Target;
 @ReportAsSingleViolation
 @interface NewPassword {
 
-    String message() default "Use 10 to 72 characters. Accented letters and emoji count more than once.";
+    String message() default
+            "Use 10 to 72 characters. Long passwords reach the limit sooner with accented letters and emoji.";
 
     Class<?>[] groups() default {};
 
@@ -29,11 +30,7 @@ import java.lang.annotation.Target;
 
         @Override
         public boolean isValid(String password, ConstraintValidatorContext context) {
-            if (password == null) {
-                return true;
-            }
-            int size = Passwords.sizeOf(password);
-            return size >= Passwords.MIN_BYTES && size <= Passwords.MAX_BYTES;
+            return password == null || Passwords.isAcceptable(password);
         }
     }
 }

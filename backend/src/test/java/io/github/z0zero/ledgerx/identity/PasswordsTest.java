@@ -20,6 +20,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 class PasswordsTest {
@@ -34,6 +36,21 @@ class PasswordsTest {
         assertThat(hash).startsWith("{bcrypt}");
         assertThat(passwords.matches("correct horse battery", hash)).isTrue();
         assertThat(passwords.matches("wrong password", hash)).isFalse();
+    }
+
+    /** An emoji takes four bytes, which must not make a short password look long enough. */
+    @ParameterizedTest
+    @CsvSource({
+        "x, 9, false",
+        "x, 10, true",
+        "x, 72, true",
+        "x, 73, false",
+        "🔑, 9, false",
+        "🔑, 18, true",
+        "🔑, 19, false"
+    })
+    void acceptsTenCharactersOrMoreThatBCryptReadsCompletely(String character, int count, boolean expected) {
+        assertThat(Passwords.isAcceptable(character.repeat(count))).isEqualTo(expected);
     }
 
     @Test
