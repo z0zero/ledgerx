@@ -111,7 +111,8 @@
   --text-kpi--line-height: 1.2;
   --text-panel-title: calc(2.0625rem * var(--ui-scale));
   --text-panel-title--line-height: 1.2;
-  --text-section: calc(2rem * var(--ui-scale));
+  /* On very small phones it has to stay smaller than the title. */
+  --text-section: min(calc(2rem * var(--ui-scale)), 7vw);
   --text-section--line-height: 1.2;
   --text-brand: calc(1.9375rem * var(--ui-scale));
   --text-brand--line-height: 1.2;
