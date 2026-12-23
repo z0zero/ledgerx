@@ -1,0 +1,153 @@
+import { useMutation, useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { useState } from "react";
+import { api, ApiError, read } from "@/lib/api/client";
+import { createSubmitter, isOutcomeUnknown } from "@/lib/api/idempotency";
+import { queryKeys } from "@/lib/api/queries";
+import type {
+  Rupiah,
+  SimulationRequest,
+  SimulationRun,
+  Transaction,
+  Uuid,
+  Wallet,
+  WalletList,
+} from "@/lib/api/types";
+
+export interface NewWallet {
+  name: string;
+}
+
+export interface TopUp {
+  walletId: Uuid;
+  amount: Rupiah;
+}
+
+export interface Transfer {
+  sourceWalletId: Uuid;
+  destinationWalletId: Uuid;
+  amount: Rupiah;
+  note?: string;
+}
+
+/** A declined transfer is an answer, not an error: the ledger records it. */
+export type TransferResult =
+  | { status: "POSTED"; transaction: Transaction }
+  | { status: "DECLINED"; transactionId: Uuid; requested: Rupiah; available: Rupiah; detail: string };
+
+/** Every query key begins with nothing. */
+const EVERYTHING: QueryKey = [];
+
+export function useCreateWallet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (wallet: NewWallet): Promise<Wallet> => read(api.POST("/api/v1/wallets", { body: wallet })),
+    onSettled: (_, error) =>
+      refreshAfter(error, queryClient, [queryKeys.walletList, queryKeys.reconciliation, queryKeys.activity]),
+  });
+}
+
+/** Repeating a top-up with the same input after an unclear outcome is safe, see {@link createSubmitter}. */
+export function useTopUp() {
+  const queryClient = useQueryClient();
+  const [submit] = useState(createSubmitter);
+  return useMutation({
+    mutationFn: ({ walletId, amount }: TopUp): Promise<Transaction> =>
+      submit({ walletId, amount }, (key) =>
+        read(
+          api.POST("/api/v1/wallets/{id}/top-ups", {
+            params: { path: { id: walletId }, header: { "Idempotency-Key": key } },
+            body: { amount },
+          }),
+        ),
+      ),
+    onSettled: (_, error, { walletId }) => refreshAfter(error, queryClient, movedMoneyOf(walletId)),
+  });
+}
+
+/** Repeating a transfer with the same input after an unclear outcome is safe, see {@link createSubmitter}. */
+export function useTransfer() {
+  const queryClient = useQueryClient();
+  const [submit] = useState(createSubmitter);
+  return useMutation({
+    mutationFn: ({ sourceWalletId, destinationWalletId, amount, note }: Transfer) => {
+      const transfer = { sourceWalletId, destinationWalletId, amount, note };
+      return submit(transfer, (key) => sendTransfer(transfer, key));
+    },
+    // Declined transfers are part of the history as well.
+    onSettled: (_, error, { sourceWalletId, destinationWalletId }) =>
+      refreshAfter(error, queryClient, movedMoneyOf(sourceWalletId, destinationWalletId)),
+  });
+}
+
+async function sendTransfer(transfer: Transfer, idempotencyKey: string): Promise<TransferResult> {
+  try {
+    const transaction = await read(
+      api.POST("/api/v1/transfers", {
+        params: { header: { "Idempotency-Key": idempotencyKey } },
+        body: transfer,
+      }),
+    );
+    return { status: "POSTED", transaction };
+  } catch (error) {
+    if (error instanceof ApiError && error.problem.code === "INSUFFICIENT_FUNDS") {
+      const { transactionId, requested, available, detail } = error.problem;
+      if (transactionId !== undefined && requested !== undefined && available !== undefined) {
+        return { status: "DECLINED", transactionId, requested, available, detail };
+      }
+    }
+    throw error;
+  }
+}
+
+export function useRunSimulation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: SimulationRequest): Promise<SimulationRun> =>
+      read(api.POST("/api/v1/sandbox/simulations", { body: request })),
+    onSuccess: (run) => {
+      queryClient.setQueryData(queryKeys.run(run.id), run);
+    },
+    // The wallets of a run are its own, so the wallets of the user did not change.
+    onSettled: (_, error) =>
+      refreshAfter(error, queryClient, [
+        queryKeys.runList,
+        queryKeys.transactionSearch,
+        queryKeys.reconciliation,
+        queryKeys.activity,
+      ]),
+  });
+}
+
+/** Only the request. `useSession().resetSandbox` also leaves the pages that show the old data. */
+export function useResetSandbox() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (): Promise<WalletList> => read(api.POST("/api/v1/sandbox/reset", { body: {} })),
+    onSuccess: () => {
+      queryClient.removeQueries();
+    },
+    onError: (error) => refreshAfter(error, queryClient, [EVERYTHING]),
+  });
+}
+
+/** Everything that shows balances or transactions of these wallets. */
+function movedMoneyOf(...walletIds: Uuid[]): QueryKey[] {
+  return [
+    queryKeys.walletList,
+    ...walletIds.map(queryKeys.wallet),
+    queryKeys.transactionSearch,
+    queryKeys.reconciliation,
+    queryKeys.activity,
+  ];
+}
+
+/** Does nothing after a clear refusal, because then nothing has changed. */
+function refreshAfter(error: Error | null, queryClient: QueryClient, keys: QueryKey[]) {
+  if (error && !isOutcomeUnknown(error)) {
+    return;
+  }
+  for (const queryKey of keys) {
+    // Not awaited: the result of the mutation is shown right away.
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}

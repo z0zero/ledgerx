@@ -46,6 +46,8 @@ export interface Problem {
   transactionId?: Uuid;
   requested?: Rupiah;
   available?: Rupiah;
+  /** Only for a crash that a simulation asked for. */
+  entriesWritten?: number;
 }
 
 export interface UserProfile {
@@ -293,6 +295,7 @@ export type CheckCode =
   | "DESTINATION_BALANCE"
   | "FUNDS_CONSERVED"
   | "LEDGER_ENTRIES"
+  | "ANSWERS_MATCH_LEDGER"
   | "LEDGER_BALANCED"
   | "NO_NEGATIVE_BALANCE"
   | "DRIFT_DETECTED";
