@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   answerWithProblem,
+  loseNextAnswer,
   reportFailedSimulation,
   reportTamperedBalance,
   withholdAnswer,
@@ -156,6 +157,21 @@ test("loading, empty and error states", async ({ page }) => {
   const explanation = page.getByText("The transactions could not be read.");
   await expect(explanation).toBeVisible();
   await capture(page, "state-error", explanation);
+});
+
+test("a transfer whose answer gets lost", async ({ page }) => {
+  await loseNextAnswer(page, "**/api/v1/transfers");
+  await visit(page, "/wallets");
+  await page.getByRole("button", { name: "Transfer", exact: true }).click();
+  const transfer = panel(page, "Transfer");
+  await transfer.getByRole("textbox", { name: "Amount" }).fill("25000");
+  await transfer.getByRole("textbox", { name: "Note" }).fill("Lunch");
+  await transfer.getByRole("button", { name: "Transfer", exact: true }).click();
+  await expect(transfer.getByRole("alert")).toBeVisible();
+  await capture(page, "state-lost-answer");
+  await transfer.getByRole("button", { name: "Try again" }).click();
+  await expect(transfer.getByRole("heading", { name: "Already completed" })).toBeVisible();
+  await capture(page, "state-lost-answer-recovered");
 });
 
 test("a ledger that is out of balance", async ({ page }) => {
