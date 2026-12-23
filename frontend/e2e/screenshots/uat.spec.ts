@@ -14,6 +14,8 @@ test.use({ contextOptions: { reducedMotion: "reduce" } });
 async function capture(page: Page, name: string, subject?: Locator) {
   await subject?.evaluate((element) => element.scrollIntoView({ block: "center" }));
   await page.evaluate(() => document.fonts.ready);
+  // Otherwise whatever lies below the last click looks as if the pointer were on it.
+  await page.mouse.move(0, 0);
   await page.screenshot({
     path: `../docs/uat/${test.info().project.name}/${name}.png`,
     animations: "disabled",
