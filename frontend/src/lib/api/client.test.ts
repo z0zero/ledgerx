@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   api,
   ApiError,
@@ -46,6 +46,8 @@ beforeEach(() => {
   events = [];
   return sessionStore.subscribe((event) => events.push(event));
 });
+
+afterEach(() => void vi.useRealTimers());
 
 describe("the access token", () => {
   it("is sent to the API", async () => {
@@ -121,6 +123,19 @@ describe("failures", () => {
     expect(error).toBeInstanceOf(BackendUnreachableError);
     expect(error).not.toBeInstanceOf(ApiError);
     expect(describeError(error)).toMatchObject({ title: "LedgerX is not responding" });
+  });
+
+  it("stops waiting for a backend that says nothing at all", async () => {
+    vi.useFakeTimers();
+    scriptFetch({ [WALLETS]: heldBack(json({ wallets: [], totalBalance: 0 })).reply });
+    const outcome = vi.fn();
+
+    void getWallets().catch(outcome);
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(outcome).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(outcome).toHaveBeenCalledWith(expect.any(BackendUnreachableError));
   });
 
   it("does not blame the backend for a cancelled request", async () => {

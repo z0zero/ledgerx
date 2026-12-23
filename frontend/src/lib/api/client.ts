@@ -131,8 +131,19 @@ function withToken(request: Request, session: Session) {
   return request;
 }
 
+/** The backend takes less for everything it does. On a connection that has died, nothing would happen for minutes. */
+const PATIENCE_MS = 30_000;
+
+function inTime(answer: Promise<Response>) {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("No answer in time")), PATIENCE_MS);
+  });
+  return Promise.race([answer, limit]).finally(() => clearTimeout(timer));
+}
+
 async function send(request: Request) {
-  const response = await fetch(request).catch((cause: unknown) => {
+  const response = await inTime(fetch(request)).catch((cause: unknown) => {
     throw request.signal.aborted ? cause : new BackendUnreachableError(cause);
   });
   if (response.ok) {
