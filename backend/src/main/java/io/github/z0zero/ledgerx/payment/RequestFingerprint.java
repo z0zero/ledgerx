@@ -9,8 +9,8 @@ import java.util.UUID;
 /**
  * Identifies what a request asks for, so a reused key with a different payload can be told apart from a retry.
  *
- * <p>Fields are separated by line breaks. Only the note may contain one itself, and it comes last, so two different requests
- * never produce the same text.
+ * <p>Fields are separated by line breaks, which none of them can contain, so two different requests never produce the same
+ * text.
  */
 record RequestFingerprint(String value) {
 
