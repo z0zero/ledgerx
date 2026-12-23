@@ -18,6 +18,10 @@ CREATE TRIGGER ledger_entry_append_only BEFORE UPDATE OR DELETE ON ledger_entry
     FOR EACH ROW EXECUTE FUNCTION reject_ledger_mutation();
 CREATE TRIGGER ledger_entry_no_truncate BEFORE TRUNCATE ON ledger_entry
     FOR EACH STATEMENT EXECUTE FUNCTION reject_ledger_mutation();
+-- Of an account, only the balance changes. Its kind, for example, decides whether a debit adds money or takes it away.
+CREATE TRIGGER ledger_account_identity_fixed
+    BEFORE UPDATE OF id, workspace_id, kind, name, origin, currency, created_at ON ledger_account
+    FOR EACH ROW EXECUTE FUNCTION reject_ledger_mutation();
 CREATE TRIGGER idempotency_record_append_only BEFORE UPDATE OR DELETE ON idempotency_record
     FOR EACH ROW EXECUTE FUNCTION reject_ledger_mutation();
 CREATE TRIGGER idempotency_record_no_truncate BEFORE TRUNCATE ON idempotency_record

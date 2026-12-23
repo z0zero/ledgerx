@@ -31,6 +31,7 @@ class LedgerIntegrityIT extends IntegrationTest {
     TransactionTemplate inTransaction;
 
     ApiUser user;
+    RawLedger ledger;
     UUID source;
     UUID destination;
     UUID transactionId;
@@ -38,6 +39,7 @@ class LedgerIntegrityIT extends IntegrationTest {
     @BeforeEach
     void openWallets() {
         user = newUser();
+        ledger = new RawLedger(jdbc, user);
         source = user.openWallet("Source", 100);
         destination = user.openWallet("Destination");
         transactionId = Ids.next();
@@ -56,26 +58,26 @@ class LedgerIntegrityIT extends IntegrationTest {
 
         @Test
         void rejectsAPostedTransactionWithoutEntries() {
-            assertRejected("is not balanced", () -> insertTransaction(transactionId, 10, source, destination));
+            assertRejected("is not balanced", () -> ledger.insertTransaction(transactionId, 10, source, destination));
         }
 
         @Test
         void rejectsAOneSidedTransaction() {
             assertRejected("is not balanced", () -> {
-                insertTransaction(transactionId, 10, source, destination);
-                insertEntry(transactionId, source, "DEBIT", 10, 90);
-                setBalance(source, 90);
+                ledger.insertTransaction(transactionId, 10, source, destination);
+                ledger.insertEntry(transactionId, source, "DEBIT", 10, 90);
+                ledger.setBalance(source, 90);
             });
         }
 
         @Test
         void rejectsUnequalDebitAndCredit() {
             assertRejected("is not balanced", () -> {
-                insertTransaction(transactionId, 10, source, destination);
-                insertEntry(transactionId, source, "DEBIT", 10, 90);
-                insertEntry(transactionId, destination, "CREDIT", 11, 11);
-                setBalance(source, 90);
-                setBalance(destination, 11);
+                ledger.insertTransaction(transactionId, 10, source, destination);
+                ledger.insertEntry(transactionId, source, "DEBIT", 10, 90);
+                ledger.insertEntry(transactionId, destination, "CREDIT", 11, 11);
+                ledger.setBalance(source, 90);
+                ledger.setBalance(destination, 11);
             });
         }
 
@@ -87,8 +89,8 @@ class LedgerIntegrityIT extends IntegrationTest {
                     .single();
 
             assertRejected("is not balanced", () -> {
-                insertEntry(funding, destination, "CREDIT", 5, 5);
-                setBalance(destination, 5);
+                ledger.insertEntry(funding, destination, "CREDIT", 5, 5);
+                ledger.setBalance(destination, 5);
             });
         }
 
@@ -98,7 +100,7 @@ class LedgerIntegrityIT extends IntegrationTest {
 
             assertRejected(
                     "ledger_transaction_credit_account_fk",
-                    () -> insertTransaction(transactionId, 10, source, foreignWallet));
+                    () -> ledger.insertTransaction(transactionId, 10, source, foreignWallet));
         }
 
         @Test
@@ -121,32 +123,32 @@ class LedgerIntegrityIT extends IntegrationTest {
 
         @Test
         void rejectsABalanceChangeWithoutAnEntry() {
-            assertRejected("does not match its ledger entries", () -> setBalance(source, 105));
+            assertRejected("does not match its ledger entries", () -> ledger.setBalance(source, 105));
         }
 
         @Test
         void rejectsEntriesWithoutTheBalanceChange() {
             assertRejected("does not match its ledger entries", () -> {
-                insertTransaction(transactionId, 10, source, destination);
-                insertEntry(transactionId, source, "DEBIT", 10, 90);
-                insertEntry(transactionId, destination, "CREDIT", 10, 10);
+                ledger.insertTransaction(transactionId, 10, source, destination);
+                ledger.insertEntry(transactionId, source, "DEBIT", 10, 90);
+                ledger.insertEntry(transactionId, destination, "CREDIT", 10, 10);
             });
         }
 
         @Test
         void rejectsAnEntryThatDoesNotContinueTheRunningBalance() {
             assertRejected("does not continue the running balance", () -> {
-                insertTransaction(transactionId, 10, source, destination);
-                insertEntry(transactionId, source, "DEBIT", 10, 95);
-                insertEntry(transactionId, destination, "CREDIT", 10, 10);
-                setBalance(source, 95);
-                setBalance(destination, 10);
+                ledger.insertTransaction(transactionId, 10, source, destination);
+                ledger.insertEntry(transactionId, source, "DEBIT", 10, 95);
+                ledger.insertEntry(transactionId, destination, "CREDIT", 10, 10);
+                ledger.setBalance(source, 95);
+                ledger.setBalance(destination, 10);
             });
         }
 
         @Test
         void rejectsANegativeBalance() {
-            assertRejected("ledger_account_balance_in_range", () -> setBalance(source, -1));
+            assertRejected("ledger_account_balance_in_range", () -> ledger.setBalance(source, -1));
         }
 
         @Test
@@ -171,8 +173,8 @@ class LedgerIntegrityIT extends IntegrationTest {
             UUID thirdWallet = user.openWallet("Third");
 
             assertRejected("was written behind a later entry", () -> {
-                insertTransaction(transactionId, 80, source, thirdWallet);
-                insertEntry(transactionId, source, "DEBIT", 80, 20);
+                ledger.insertTransaction(transactionId, 80, source, thirdWallet);
+                ledger.insertEntry(transactionId, source, "DEBIT", 80, 20);
 
                 assertThat(CompletableFuture.supplyAsync(
                                         () -> user.transfer(source, destination, 80, "correct-transfer"))
@@ -180,9 +182,9 @@ class LedgerIntegrityIT extends IntegrationTest {
                                 .getStatusCode())
                         .isEqualTo(HttpStatus.CREATED);
 
-                setBalance(source, 20);
-                insertEntry(transactionId, thirdWallet, "CREDIT", 80, 80);
-                setBalance(thirdWallet, 80);
+                ledger.setBalance(source, 20);
+                ledger.insertEntry(transactionId, thirdWallet, "CREDIT", 80, 80);
+                ledger.setBalance(thirdWallet, 80);
             });
 
             assertThat(user.balanceOf(source)).isEqualTo(20);
@@ -236,6 +238,7 @@ class LedgerIntegrityIT extends IntegrationTest {
                     "delete from ledger_entry",
                     "truncate ledger_entry cascade",
                     "update ledger_transaction set amount = 1",
+                    "update ledger_account set kind = 'WALLET'",
                     "delete from idempotency_record"
                 })
         void triggersStopTheOwnerToo(String statement) {
@@ -255,48 +258,10 @@ class LedgerIntegrityIT extends IntegrationTest {
     }
 
     private void insertCompleteTransfer() {
-        insertTransaction(transactionId, 10, source, destination);
-        insertEntry(transactionId, source, "DEBIT", 10, 90);
-        insertEntry(transactionId, destination, "CREDIT", 10, 10);
-        setBalance(source, 90);
-        setBalance(destination, 10);
-    }
-
-    private void insertTransaction(UUID id, long amount, UUID debitAccount, UUID creditAccount) {
-        jdbc.sql("""
-                        insert into ledger_transaction
-                               (id, workspace_id, type, status, amount, currency, debit_account_id, credit_account_id,
-                                initiated_by, request_id, created_at)
-                        values (:id, :workspace, 'TRANSFER', 'POSTED', :amount, 'IDR', :debit, :credit, :user, 'req_test', now())
-                        """)
-                .param("id", id)
-                .param("workspace", user.workspaceId())
-                .param("amount", amount)
-                .param("debit", debitAccount)
-                .param("credit", creditAccount)
-                .param("user", user.id())
-                .update();
-    }
-
-    private void insertEntry(UUID transaction, UUID account, String direction, long amount, long balanceAfter) {
-        jdbc.sql("""
-                        insert into ledger_entry
-                               (workspace_id, transaction_id, account_id, direction, amount, balance_after, created_at)
-                        values (:workspace, :transaction, :account, :direction, :amount, :balanceAfter, now())
-                        """)
-                .param("workspace", user.workspaceId())
-                .param("transaction", transaction)
-                .param("account", account)
-                .param("direction", direction)
-                .param("amount", amount)
-                .param("balanceAfter", balanceAfter)
-                .update();
-    }
-
-    private void setBalance(UUID account, long balance) {
-        jdbc.sql("update ledger_account set balance = :balance where id = :id")
-                .param("balance", balance)
-                .param("id", account)
-                .update();
+        ledger.insertTransaction(transactionId, 10, source, destination);
+        ledger.insertEntry(transactionId, source, "DEBIT", 10, 90);
+        ledger.insertEntry(transactionId, destination, "CREDIT", 10, 10);
+        ledger.setBalance(source, 90);
+        ledger.setBalance(destination, 10);
     }
 }
