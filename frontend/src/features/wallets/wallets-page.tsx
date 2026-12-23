@@ -53,6 +53,7 @@ function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: Worksp
   const historyStart = useVisibleHistory(selected?.id);
 
   const [panel, setPanel] = useState<OpenPanel | null>(null);
+  const [created, setCreated] = useState<string>();
   // Not in the panels: after an unclear outcome a payment keeps its idempotency key, also when its panel is opened again.
   const topUp = useTopUp();
   const transfer = useTransfer();
@@ -147,8 +148,9 @@ function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: Worksp
       {panel?.kind === "new-wallet" && (
         <NewWalletPanel
           onClose={close}
-          onCreated={({ id }) => {
+          onCreated={({ id, name }) => {
             close();
+            setCreated(name);
             void navigate({ search: searchOf({ walletId: id }) });
           }}
         />
@@ -158,6 +160,11 @@ function Workspace({ wallets, totalBalance, isRefreshing, refreshError }: Worksp
       )}
       {funded && <AddFundsPanel key={funded.id} wallet={funded} topUp={topUp} onClose={close} />}
       {panel?.kind === "add-funds" && !funded && <Unavailable what="wallet" to={{ search: "" }} />}
+
+      {/* Everybody else sees the new wallet in the list. */}
+      <p role="status" className="sr-only">
+        {created && `${created} was created.`}
+      </p>
     </>
   );
 }

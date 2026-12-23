@@ -183,6 +183,7 @@ describe("the address", () => {
     await press("New wallet");
     await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Wallet B{Enter}");
     await waitFor(() => expect(address()).toBe("/wallets?wallet=b"));
+    expect(screen.getByText("Wallet B was created.")).toHaveRole("status");
     refreshed.release();
 
     expect(await screen.findByText("Nothing has happened in this wallet yet.")).toBeVisible();
