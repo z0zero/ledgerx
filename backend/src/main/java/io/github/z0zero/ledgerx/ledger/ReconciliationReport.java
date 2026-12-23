@@ -35,6 +35,7 @@ public record ReconciliationReport(
         NO_NEGATIVE_BALANCES
     }
 
+    /** Named explicitly, because the API documentation has only one namespace and simulations have checks as well. */
     @Schema(name = "ReconciliationCheck")
     public record Check(CheckCode code, boolean passed) {}
 

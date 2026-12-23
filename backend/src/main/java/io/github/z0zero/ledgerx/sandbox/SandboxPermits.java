@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @ConditionalOnSandbox
-class SandboxPermits {
+public class SandboxPermits {
 
     private static final int SIMULATIONS_AT_ONCE = 3;
 
@@ -24,7 +24,7 @@ class SandboxPermits {
     private final Semaphore simulations = new Semaphore(SIMULATIONS_AT_ONCE);
 
     /** Held for as long as the work runs. */
-    interface Permit extends AutoCloseable {
+    public interface Permit extends AutoCloseable {
 
         @Override
         void close();
@@ -40,7 +40,7 @@ class SandboxPermits {
     }
 
     /** For a simulation, which also counts towards the capacity shared by all users. */
-    Permit forSimulation(UUID userId) {
+    public Permit forSimulation(UUID userId) {
         Permit user = forUser(userId);
         if (!simulations.tryAcquire()) {
             user.close();

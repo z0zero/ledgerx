@@ -8,6 +8,7 @@ import io.github.z0zero.ledgerx.testsupport.ApiUser;
 import io.github.z0zero.ledgerx.testsupport.Browser;
 import io.github.z0zero.ledgerx.testsupport.HashesPasswords;
 import io.github.z0zero.ledgerx.testsupport.IntegrationTest;
+import io.github.z0zero.ledgerx.testsupport.RunsSimulations;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -33,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** The document has to describe what the application really does, and the committed copy has to be the current one. */
 @HashesPasswords
+@RunsSimulations
 class OpenApiDocumentIT extends IntegrationTest {
 
     private static final Path COMMITTED = Path.of("../docs/api/openapi.json");
@@ -163,6 +166,34 @@ class OpenApiDocumentIT extends IntegrationTest {
     }
 
     @Test
+    void simulationsLookAsDocumented() {
+        ApiUser user = newUser();
+        JsonNode scenarios = user.get("/api/v1/sandbox/scenarios").getBody().path("scenarios");
+
+        assertDocumented("listScenarios", user.get("/api/v1/sandbox/scenarios"));
+        scenarios.forEach(scenario ->
+                runAndCompare(user, Map.of("scenario", scenario.path("id"), "config", scenario.path("defaults"))));
+        runAndCompare(user, Map.of("scenario", "LEDGER_RECONCILIATION", "config", Map.of("driftAmount", 7_000)));
+        runAndCompare(
+                user,
+                Map.of("scenario", "LEDGER_RECONCILIATION", "config", Map.of("requestCount", 4, "amount", 60_000)));
+        assertDocumented("listSimulations", user.get("/api/v1/sandbox/simulations"));
+        assertDocumented("getSimulation", user.get("/api/v1/sandbox/simulations/" + UUID.randomUUID()));
+
+        Map<String, Object> invalid = Map.of("scenario", "NORMAL_TRANSFER", "config", Map.of("requestCount", 2));
+        assertDocumented("previewSimulation", user.post("/api/v1/sandbox/simulations/preview", invalid));
+        assertDocumented("runSimulation", user.post("/api/v1/sandbox/simulations", invalid));
+    }
+
+    private void runAndCompare(ApiUser user, Map<String, Object> request) {
+        assertDocumented("previewSimulation", user.post("/api/v1/sandbox/simulations/preview", request));
+        ResponseEntity<JsonNode> run = user.post("/api/v1/sandbox/simulations", request);
+        assertDocumented("runSimulation", run);
+        assertDocumented(
+                "getSimulation", user.get(run.getHeaders().getLocation().toString()));
+    }
+
+    @Test
     void problemsLookAsDocumented() {
         ApiUser user = newUser();
         UUID wallet = user.openWallet("Wallet", 1_000);
@@ -219,10 +250,13 @@ class OpenApiDocumentIT extends IntegrationTest {
     private void assertMatches(String where, JsonNode value, JsonNode reference) {
         JsonNode schema = resolve(reference);
         if (schema.has("oneOf")) {
-            // Used for one thing only: a record that may be null.
-            if (!value.isNull()) {
-                assertMatches(where, value, schema.path("oneOf").path(0));
-            }
+            // A record that may be null, or a value that is a number in one place and a word in another.
+            Optional<JsonNode> alternative = schema.path("oneOf")
+                    .valueStream()
+                    .filter(candidate -> typesOf(resolve(candidate)).contains(typeOf(value)))
+                    .findFirst();
+            assertThat(alternative).as(where).isPresent();
+            assertMatches(where, value, alternative.get());
             return;
         }
         assertThat(typesOf(schema)).as(where).contains(typeOf(value));
