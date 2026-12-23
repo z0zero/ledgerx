@@ -56,6 +56,12 @@ class AuthController {
             displayName = displayName == null ? null : displayName.strip();
             email = normalized(email);
         }
+
+        /** Without personal data and password: the framework prints request bodies when debug logging is on. */
+        @Override
+        public String toString() {
+            return "RegisterRequest";
+        }
     }
 
     record LoginRequest(
@@ -67,6 +73,11 @@ class AuthController {
 
         LoginRequest {
             email = normalized(email);
+        }
+
+        @Override
+        public String toString() {
+            return "LoginRequest";
         }
     }
 

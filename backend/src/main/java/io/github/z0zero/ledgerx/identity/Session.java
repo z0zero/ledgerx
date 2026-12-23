@@ -10,4 +10,10 @@ public record Session(
         UserProfile user) {
 
     static final String BEARER = "Bearer";
+
+    /** Without the token: the framework prints response bodies when debug logging is on. */
+    @Override
+    public String toString() {
+        return "Session[user=" + user.id() + "]";
+    }
 }
