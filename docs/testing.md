@@ -67,14 +67,15 @@ docker compose -f compose.yaml -f compose.load.yaml run --rm load
 
 ## Results
 
-Measured on 23 December 2026 in a Linux container with 4 CPUs and 16 GB of memory.
+Measured on 25 December 2026 on Windows 11 with Docker Desktop. The backend tests ran in a Linux container with Java 21,
+the others directly on Windows.
 
 | Suite                                            | Result                                     |
 | ------------------------------------------------ | ------------------------------------------ |
 | Backend, unit tests                              | 346 passed                                 |
 | Backend, integration tests against PostgreSQL 18 | 356 passed                                 |
 | Frontend, unit and component tests               | 652 passed                                 |
-| End to end, desktop and mobile, with axe         | 105 passed, 4 skipped                      |
+| End to end, desktop and mobile, with axe         | 109 passed, 4 skipped                      |
 | Line and branch coverage of the backend (JaCoCo) | 98.7 % and 94.1 %, report in `target/site` |
 
 The four skipped tests run on desktop only: phones have no keyboard to navigate with, and two of the tests go through
