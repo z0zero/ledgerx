@@ -1,0 +1,4246 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "LedgerX API",
+    "description": "Wallets with virtual rupiah on a double-entry ledger. There is no real money in this sandbox.\n\n**How to try it out**\n\n1. If LedgerX is open in this browser, call `POST /api/v1/auth/refresh`. It gives you a token for the wallets that you see there. Otherwise call `POST /api/v1/auth/demo` with the body `{}`. It opens a new workspace with two wallets and Rp100.000, and this browser leaves the one it had.\n2. Copy the `accessToken` of the response, press **Authorize** and paste it.\n\n**Conventions**\n\n- Amounts are whole rupiah.\n- Every money movement needs an `Idempotency-Key`. A repeated request with the same key gets the original answer and moves nothing.\n- Errors are `application/problem+json` documents. Rely on their `code`, not on their text.\n- Every operation can also fail with 500 `INTERNAL_ERROR` or, while the database is busy, with 503 `TEMPORARILY_UNAVAILABLE`.\n",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "accessToken": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Authentication",
+      "description": "Open a demo session, or register and sign in."
+    },
+    {
+      "name": "Wallets",
+      "description": "The wallets of your workspace and their history."
+    },
+    {
+      "name": "Payments",
+      "description": "Top-ups and transfers. Both are safe to repeat."
+    },
+    {
+      "name": "Ledger",
+      "description": "The immutable debit and credit entries behind every balance."
+    },
+    {
+      "name": "Activity",
+      "description": "What happened recently in your workspace."
+    },
+    {
+      "name": "Sandbox",
+      "description": "Experiments that send real requests to this API, and a fresh start."
+    },
+    {
+      "name": "System",
+      "description": "The state of the running application."
+    }
+  ],
+  "paths": {
+    "/api/v1/activity": {
+      "get": {
+        "tags": [
+          "Activity"
+        ],
+        "summary": "List recent activity, newest first",
+        "description": "A simulation is one item, whatever the number of its requests.",
+        "operationId": "listActivity",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Largest number of items.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 8,
+              "maximum": 50,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityFeed"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/demo": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Start a demo session",
+        "description": "Creates a new user with two wallets, one of them funded. The response sets the session cookie.",
+        "operationId": "startDemo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED_OR_MALFORMED_REQUEST"
+          },
+          "429": {
+            "$ref": "#/components/responses/RATE_LIMITED"
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Sign in with an email address and a password",
+        "description": "The response sets the session cookie. After ten failures an address has to wait.",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED_OR_MALFORMED_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/INVALID_CREDENTIALS"
+          },
+          "429": {
+            "$ref": "#/components/responses/RATE_LIMITED"
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Sign out",
+        "description": "Succeeds without a session too.",
+        "operationId": "logout",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED_OR_MALFORMED_REQUEST"
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get a new access token",
+        "description": "Authenticated by the session cookie, which stays valid until it expires or the user signs out.",
+        "operationId": "refresh",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED_OR_MALFORMED_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/SESSION_EXPIRED"
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Create an account and sign in",
+        "description": "The response sets the session cookie, which only the endpoints below this path receive.",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED_OR_MALFORMED_REQUEST"
+          },
+          "409": {
+            "$ref": "#/components/responses/EMAIL_ALREADY_REGISTERED"
+          },
+          "429": {
+            "$ref": "#/components/responses/RATE_LIMITED"
+          }
+        },
+        "security": []
+      }
+    },
+    "/api/v1/ledger/reconciliation": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "Reconcile the ledger",
+        "description": "Derives every balance from the ledger entries again and compares it with the stored balance.",
+        "operationId": "reconcileLedger",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReconciliationReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          }
+        }
+      }
+    },
+    "/api/v1/ledger/transactions": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "Search the transactions of the ledger, newest first",
+        "operationId": "searchTransactions",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Only top-ups or only transfers.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "TOP_UP",
+                "TRANSFER"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Declined transfers did not move any money.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "POSTED",
+                "DECLINED"
+              ]
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "query",
+            "description": "Only transactions that debit or credit this wallet or funding source.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "`WALLETS` leaves out what simulations did, `SIMULATIONS` shows nothing else.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "ALL",
+              "enum": [
+                "ALL",
+                "WALLETS",
+                "SIMULATIONS"
+              ]
+            }
+          },
+          {
+            "name": "runId",
+            "in": "query",
+            "description": "Only transactions of this simulation run.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "description": "Start of a transaction id or a request id, or any part of a note.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 140,
+              "minLength": 0,
+              "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "The first page is 0.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "Items per page.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          }
+        }
+      }
+    },
+    "/api/v1/ledger/transactions/{id}": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "Get a transaction with its entries",
+        "operationId": "getTransaction",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "404": {
+            "$ref": "#/components/responses/TRANSACTION_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Get your profile",
+        "operationId": "getProfile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          }
+        }
+      }
+    },
+    "/api/v1/sandbox/reset": {
+      "post": {
+        "tags": [
+          "Sandbox"
+        ],
+        "summary": "Start over with fresh wallets",
+        "description": "Existing wallets and their transactions are archived and can no longer be reached.",
+        "operationId": "resetSandbox",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED_OR_MALFORMED_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/ACCESS_DENIED"
+          },
+          "409": {
+            "$ref": "#/components/responses/SIMULATION_IN_PROGRESS"
+          }
+        }
+      }
+    },
+    "/api/v1/sandbox/scenarios": {
+      "get": {
+        "tags": [
+          "Sandbox"
+        ],
+        "summary": "List the scenarios with their defaults and limits",
+        "operationId": "listScenarios",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/ACCESS_DENIED"
+          }
+        }
+      }
+    },
+    "/api/v1/sandbox/simulations": {
+      "get": {
+        "tags": [
+          "Sandbox"
+        ],
+        "summary": "List your simulation runs, newest first",
+        "operationId": "listSimulations",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10,
+              "maximum": 50,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationRunList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/ACCESS_DENIED"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sandbox"
+        ],
+        "summary": "Run a simulation",
+        "description": "Sends real requests to this API, waits for them and checks what they left in the database. Whether LedgerX behaved correctly is told by the status of the run, not by the HTTP status.",
+        "operationId": "runSimulation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The run has finished. It passed, or it failed because LedgerX did not behave as predicted.",
+            "headers": {
+              "Location": {
+                "description": "Path of the run.",
+                "required": true,
+                "style": "simple",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED_OR_MALFORMED_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/ACCESS_DENIED"
+          },
+          "409": {
+            "$ref": "#/components/responses/SIMULATION_IN_PROGRESS"
+          },
+          "429": {
+            "$ref": "#/components/responses/SANDBOX_BUSY"
+          }
+        }
+      }
+    },
+    "/api/v1/sandbox/simulations/preview": {
+      "post": {
+        "tags": [
+          "Sandbox"
+        ],
+        "summary": "Preview a simulation",
+        "description": "Shows the requests a run would send and how it should end. Creates and moves nothing.",
+        "operationId": "previewSimulation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED_OR_MALFORMED_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/ACCESS_DENIED"
+          }
+        }
+      }
+    },
+    "/api/v1/sandbox/simulations/{id}": {
+      "get": {
+        "tags": [
+          "Sandbox"
+        ],
+        "summary": "Get a simulation run with everything that was observed",
+        "operationId": "getSimulation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/ACCESS_DENIED"
+          },
+          "404": {
+            "$ref": "#/components/responses/SIMULATION_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/api/v1/system/metrics": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Measure the running application",
+        "description": "Traffic covers the API requests of the last five minutes, including those sent by simulations. Requests to `/api/v1/system` and `/api/v1/sandbox` are not counted.\n\nA declined transfer is a correct answer, so it is not a client error. Faults injected by a simulation are counted apart from server errors.",
+        "operationId": "getSystemMetrics",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemMetrics"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "403": {
+            "$ref": "#/components/responses/ACCESS_DENIED"
+          }
+        }
+      }
+    },
+    "/api/v1/transfers": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Transfer money between two of your wallets",
+        "description": "A transfer that exceeds the balance is declined with `INSUFFICIENT_FUNDS`. This decision is final and recorded in the ledger, so repeating the request with the same key declines it again.",
+        "operationId": "transfer",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Chosen by you, a new one for every payment. If you get no answer, repeat the request with the same key.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9._:-]*$"
+            },
+            "example": "payment-0001"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The money moved.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "Present if this repeats the answer to an earlier request.",
+                "style": "simple",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              },
+              "Location": {
+                "description": "Path of the transaction.",
+                "required": true,
+                "style": "simple",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED_OR_MALFORMED_REQUEST_OR_IDEMPOTENCY_KEY_REQUIRED_OR_SAME_WALLET_TRANSFER"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "404": {
+            "$ref": "#/components/responses/WALLET_NOT_FOUND"
+          },
+          "409": {
+            "$ref": "#/components/responses/SIMULATION_WALLET"
+          },
+          "422": {
+            "description": "`INSUFFICIENT_FUNDS`, `BALANCE_LIMIT_EXCEEDED`, `IDEMPOTENCY_KEY_REUSED`",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "Present if this repeats the answer to an earlier request.",
+                "style": "simple",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "examples": {
+                  "INSUFFICIENT_FUNDS": {
+                    "value": {
+                      "type": "urn:ledgerx:problem:insufficient-funds",
+                      "title": "Insufficient funds",
+                      "status": 422,
+                      "detail": "Insufficient funds.",
+                      "instance": "/api/v1/...",
+                      "code": "INSUFFICIENT_FUNDS",
+                      "requestId": "req_4f1c9a2b7d3e"
+                    }
+                  },
+                  "BALANCE_LIMIT_EXCEEDED": {
+                    "value": {
+                      "type": "urn:ledgerx:problem:balance-limit-exceeded",
+                      "title": "Balance limit exceeded",
+                      "status": 422,
+                      "detail": "Balance limit exceeded.",
+                      "instance": "/api/v1/...",
+                      "code": "BALANCE_LIMIT_EXCEEDED",
+                      "requestId": "req_4f1c9a2b7d3e"
+                    }
+                  },
+                  "IDEMPOTENCY_KEY_REUSED": {
+                    "value": {
+                      "type": "urn:ledgerx:problem:idempotency-key-reused",
+                      "title": "Idempotency key reused",
+                      "status": 422,
+                      "detail": "Idempotency key reused.",
+                      "instance": "/api/v1/...",
+                      "code": "IDEMPOTENCY_KEY_REUSED",
+                      "requestId": "req_4f1c9a2b7d3e"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/TEMPORARILY_UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/api/v1/wallets": {
+      "get": {
+        "tags": [
+          "Wallets"
+        ],
+        "summary": "List your wallets, oldest first",
+        "description": "Wallets of simulations are left out.",
+        "operationId": "listWallets",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Wallets"
+        ],
+        "summary": "Create a wallet",
+        "description": "Its name must be unique among your wallets, ignoring case.",
+        "operationId": "createWallet",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWalletRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The new wallet.",
+            "headers": {
+              "Location": {
+                "description": "Path of the wallet.",
+                "required": true,
+                "style": "simple",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wallet"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED_OR_MALFORMED_REQUEST"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "409": {
+            "$ref": "#/components/responses/WALLET_NAME_TAKEN_OR_WALLET_LIMIT_REACHED"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEMPORARILY_UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/api/v1/wallets/{id}": {
+      "get": {
+        "tags": [
+          "Wallets"
+        ],
+        "summary": "Get a wallet",
+        "description": "Also finds the wallets of your simulations.",
+        "operationId": "getWallet",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wallet"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "404": {
+            "$ref": "#/components/responses/WALLET_NOT_FOUND"
+          }
+        }
+      }
+    },
+    "/api/v1/wallets/{id}/top-ups": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Add virtual funds to a wallet",
+        "operationId": "topUpWallet",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Chosen by you, a new one for every payment. If you get no answer, repeat the request with the same key.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "minLength": 8,
+              "pattern": "^[A-Za-z0-9._:-]*$"
+            },
+            "example": "payment-0001"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The money moved.",
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "Present if this repeats the answer to an earlier request.",
+                "style": "simple",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              },
+              "Location": {
+                "description": "Path of the transaction.",
+                "required": true,
+                "style": "simple",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED_OR_MALFORMED_REQUEST_OR_IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "404": {
+            "$ref": "#/components/responses/WALLET_NOT_FOUND"
+          },
+          "409": {
+            "$ref": "#/components/responses/SIMULATION_WALLET"
+          },
+          "422": {
+            "$ref": "#/components/responses/BALANCE_LIMIT_EXCEEDED_OR_IDEMPOTENCY_KEY_REUSED"
+          },
+          "503": {
+            "$ref": "#/components/responses/TEMPORARILY_UNAVAILABLE"
+          }
+        }
+      }
+    },
+    "/api/v1/wallets/{id}/transactions": {
+      "get": {
+        "tags": [
+          "Wallets"
+        ],
+        "summary": "List the transactions of a wallet, newest first",
+        "description": "A declined transfer appears only in the history of the wallet it was meant to leave.",
+        "operationId": "listWalletTransactions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "The first page is 0.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "Items per page.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletTransactionPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/VALIDATION_FAILED"
+          },
+          "401": {
+            "$ref": "#/components/responses/UNAUTHENTICATED"
+          },
+          "404": {
+            "$ref": "#/components/responses/WALLET_NOT_FOUND"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccountRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WALLET",
+              "FUNDING_SOURCE"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ]
+      },
+      "ActivityFeed": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityItem"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "ActivityItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "WALLET_CREATED",
+              "TOP_UP",
+              "TRANSFER",
+              "SIMULATION"
+            ]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string",
+            "description": "What the activity was about.",
+            "example": "Wallet A to Wallet B"
+          },
+          "amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "flow": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Effect on the total funds of the workspace.",
+            "enum": [
+              "IN",
+              "NEUTRAL",
+              null
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "POSTED",
+              "DECLINED",
+              "PASSED",
+              "FAILED",
+              "RUNNING",
+              "INTERRUPTED",
+              null
+            ]
+          },
+          "walletId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The wallet that was created."
+          },
+          "transactionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The ledger transaction behind a money movement."
+          },
+          "simulationRunId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The run behind a simulation."
+          }
+        },
+        "required": [
+          "amount",
+          "flow",
+          "id",
+          "kind",
+          "occurredAt",
+          "simulationRunId",
+          "status",
+          "subject",
+          "title",
+          "transactionId",
+          "walletId"
+        ]
+      },
+      "ActualOutcome": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/OutcomeCounts"
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "peakConcurrency": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "finalBalances": {
+            "$ref": "#/components/schemas/FinalBalances"
+          }
+        },
+        "required": [
+          "counts",
+          "errors",
+          "finalBalances",
+          "peakConcurrency"
+        ]
+      },
+      "Check": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "REPLAYED",
+              "DECLINED",
+              "REJECTED",
+              "BLOCKED",
+              "ROLLED_BACK",
+              "UNEXPECTED_ERRORS",
+              "CONCURRENCY",
+              "SOURCE_BALANCE",
+              "DESTINATION_BALANCE",
+              "FUNDS_CONSERVED",
+              "LEDGER_ENTRIES",
+              "ANSWERS_MATCH_LEDGER",
+              "LEDGER_BALANCED",
+              "NO_NEGATIVE_BALANCE",
+              "DRIFT_DETECTED"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "passed": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "COUNT",
+              "RUPIAH",
+              "STATE"
+            ]
+          },
+          "expected": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actual": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "actual",
+          "code",
+          "expected",
+          "label",
+          "passed",
+          "unit"
+        ]
+      },
+      "ConnectionPoolMetrics": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "idle": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Requests that wait for a connection."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "active",
+          "idle",
+          "max",
+          "pending",
+          "total"
+        ]
+      },
+      "CreateWalletRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Savings",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "DatabaseMetrics": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UP",
+              "DOWN"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pingMs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Duration of one round trip, without the wait for a free connection."
+          }
+        },
+        "required": [
+          "pingMs",
+          "status",
+          "version"
+        ]
+      },
+      "Discrepancy": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountRef"
+          },
+          "storedBalance": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "derivedBalance": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "difference": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Stored minus derived balance."
+          }
+        },
+        "required": [
+          "account",
+          "derivedBalance",
+          "difference",
+          "storedBalance"
+        ]
+      },
+      "Drift": {
+        "type": "object",
+        "properties": {
+          "walletName": {
+            "type": "string"
+          },
+          "injected": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "detected": {
+            "type": "boolean"
+          },
+          "reportedDifference": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "revertedAfterwards": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "detected",
+          "injected",
+          "reportedDifference",
+          "revertedAfterwards",
+          "walletName"
+        ]
+      },
+      "EmptyRequest": {
+        "type": "object"
+      },
+      "ExpectedOutcome": {
+        "type": "object",
+        "properties": {
+          "determinable": {
+            "type": "boolean"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "counts": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finalBalances": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FinalBalances"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "basis",
+          "counts",
+          "determinable",
+          "finalBalances"
+        ]
+      },
+      "FinalBalances": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "destination": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "destination",
+          "source"
+        ]
+      },
+      "HttpHeader": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ]
+      },
+      "InvalidField": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Name of a parameter, or path of a property in the body."
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ]
+      },
+      "Lane": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "SOURCE_TO_DESTINATION",
+              "DESTINATION_TO_SOURCE"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "amount",
+          "count",
+          "direction"
+        ]
+      },
+      "LatencyMetrics": {
+        "type": "object",
+        "properties": {
+          "p50": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "p95": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "p99": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "max": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        },
+        "required": [
+          "max",
+          "p50",
+          "p95",
+          "p99"
+        ]
+      },
+      "LedgerEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "account": {
+            "$ref": "#/components/schemas/AccountRef"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "DEBIT",
+              "CREDIT"
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "balanceBefore": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "balanceAfter": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "account",
+          "amount",
+          "balanceAfter",
+          "balanceBefore",
+          "direction",
+          "id"
+        ]
+      },
+      "Limits": {
+        "type": "object",
+        "properties": {
+          "startingBalance": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestCount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "driftAmount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Range"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "amount",
+          "driftAmount",
+          "requestCount",
+          "startingBalance"
+        ]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "minLength": 0,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "MemoryMetrics": {
+        "type": "object",
+        "properties": {
+          "heapUsedBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "heapMaxBytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "heapMaxBytes",
+          "heapUsedBytes"
+        ]
+      },
+      "Options": {
+        "type": "object",
+        "properties": {
+          "idempotency": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SHARED_KEY",
+                "SHARED_KEY_CHANGED_AMOUNT",
+                "UNIQUE_KEYS"
+              ]
+            }
+          },
+          "faultStage": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AFTER_DEBIT",
+                "BEFORE_COMMIT"
+              ]
+            }
+          },
+          "retryAfterFailure": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "faultStage",
+          "idempotency",
+          "retryAfterFailure"
+        ]
+      },
+      "OutcomeCounts": {
+        "type": "object",
+        "properties": {
+          "completed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "replayed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "declined": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rejected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blocked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rolledBack": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "blocked",
+          "completed",
+          "declined",
+          "rejected",
+          "replayed",
+          "rolledBack"
+        ]
+      },
+      "PartialSimulationConfig": {
+        "type": "object",
+        "properties": {
+          "startingBalance": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "requestCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "idempotency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "SHARED_KEY",
+              "SHARED_KEY_CHANGED_AMOUNT",
+              "UNIQUE_KEYS",
+              null
+            ]
+          },
+          "faultStage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "AFTER_DEBIT",
+              "BEFORE_COMMIT",
+              null
+            ]
+          },
+          "retryAfterFailure": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "driftAmount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "PlannedWallet": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "SOURCE",
+              "DESTINATION"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "YOU",
+              "ANOTHER_USER"
+            ]
+          },
+          "balance": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "balance",
+          "name",
+          "owner",
+          "role"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "description": "An error response as defined by RFC 9457. Members that do not apply to a problem are left out.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Identifies the kind of problem."
+          },
+          "title": {
+            "type": "string",
+            "description": "Names the kind of problem."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string",
+            "description": "Explains this occurrence to a person."
+          },
+          "instance": {
+            "type": "string",
+            "description": "Path of the request."
+          },
+          "code": {
+            "type": "string",
+            "description": "Identifies the kind of problem for a program. Codes do not change.",
+            "enum": [
+              "VALIDATION_FAILED",
+              "MALFORMED_REQUEST",
+              "IDEMPOTENCY_KEY_REQUIRED",
+              "SAME_WALLET_TRANSFER",
+              "UNAUTHENTICATED",
+              "INVALID_CREDENTIALS",
+              "SESSION_EXPIRED",
+              "ACCESS_DENIED",
+              "NOT_FOUND",
+              "WALLET_NOT_FOUND",
+              "TRANSACTION_NOT_FOUND",
+              "SIMULATION_NOT_FOUND",
+              "METHOD_NOT_ALLOWED",
+              "NOT_ACCEPTABLE",
+              "UNSUPPORTED_MEDIA_TYPE",
+              "EMAIL_ALREADY_REGISTERED",
+              "WALLET_NAME_TAKEN",
+              "WALLET_LIMIT_REACHED",
+              "SIMULATION_IN_PROGRESS",
+              "SIMULATION_WALLET",
+              "INSUFFICIENT_FUNDS",
+              "BALANCE_LIMIT_EXCEEDED",
+              "IDEMPOTENCY_KEY_REUSED",
+              "RATE_LIMITED",
+              "SANDBOX_BUSY",
+              "INJECTED_FAULT",
+              "INTERNAL_ERROR",
+              "TEMPORARILY_UNAVAILABLE"
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Identifies the request in the log of the application."
+          },
+          "errors": {
+            "type": "array",
+            "description": "Invalid parts of the request. Only for `VALIDATION_FAILED`.",
+            "items": {
+              "$ref": "#/components/schemas/InvalidField"
+            }
+          },
+          "transactionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The transaction that records the decision. Only for `INSUFFICIENT_FUNDS`."
+          },
+          "requested": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Amount of the transfer. Only for `INSUFFICIENT_FUNDS`."
+          },
+          "available": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Balance at the moment of the decision. Only for `INSUFFICIENT_FUNDS`."
+          },
+          "entriesWritten": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Ledger entries that were written and then rolled back. Only for `INJECTED_FAULT`."
+          }
+        },
+        "required": [
+          "code",
+          "detail",
+          "instance",
+          "requestId",
+          "status",
+          "title",
+          "type"
+        ]
+      },
+      "Range": {
+        "type": "object",
+        "properties": {
+          "min": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "max",
+          "min"
+        ]
+      },
+      "ReceivedResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HttpHeader"
+            }
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "body",
+          "headers",
+          "status"
+        ]
+      },
+      "ReconciliationCheck": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "TRANSACTIONS_BALANCED",
+              "BALANCES_MATCH_ENTRIES",
+              "BOOKS_CLOSED",
+              "NO_NEGATIVE_BALANCES"
+            ]
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "passed"
+        ]
+      },
+      "ReconciliationReport": {
+        "type": "object",
+        "properties": {
+          "balanced": {
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "accountsChecked": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "transactionsChecked": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "entriesChecked": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalDebits": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalCredits": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "walletBalances": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sum of all stored wallet balances."
+          },
+          "fundingBalance": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Stored balance of the funding source, which must equal the sum of all wallets."
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationCheck"
+            }
+          },
+          "discrepancies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Discrepancy"
+            }
+          }
+        },
+        "required": [
+          "accountsChecked",
+          "balanced",
+          "checkedAt",
+          "checks",
+          "discrepancies",
+          "durationMs",
+          "entriesChecked",
+          "fundingBalance",
+          "totalCredits",
+          "totalDebits",
+          "transactionsChecked",
+          "walletBalances"
+        ]
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 254,
+            "minLength": 0,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "maxLength": 72,
+            "minLength": 10
+          }
+        },
+        "required": [
+          "displayName",
+          "email",
+          "password"
+        ]
+      },
+      "RunWallet": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "SOURCE",
+              "DESTINATION"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "YOU",
+              "ANOTHER_USER"
+            ]
+          },
+          "balanceBefore": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "balanceAfter": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "balanceAfter",
+          "balanceBefore",
+          "id",
+          "name",
+          "owner",
+          "role"
+        ]
+      },
+      "Scenario": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "CONCURRENT_TRANSFERS",
+              "NORMAL_TRANSFER",
+              "INSUFFICIENT_BALANCE",
+              "DUPLICATE_REQUESTS",
+              "FAILED_TRANSACTION",
+              "UNAUTHORIZED_ACCESS",
+              "LEDGER_RECONCILIATION"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/SimulationConfig"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Options"
+          }
+        },
+        "required": [
+          "defaults",
+          "id",
+          "limits",
+          "options",
+          "question",
+          "title"
+        ]
+      },
+      "ScenarioList": {
+        "type": "object",
+        "properties": {
+          "scenarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Scenario"
+            }
+          }
+        },
+        "required": [
+          "scenarios"
+        ]
+      },
+      "SentRequest": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HttpHeader"
+            }
+          },
+          "body": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "body",
+          "headers",
+          "method",
+          "path"
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "tokenType": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserProfile"
+          }
+        },
+        "required": [
+          "accessToken",
+          "expiresInSeconds",
+          "tokenType",
+          "user"
+        ]
+      },
+      "SimulatedRequest": {
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "TRANSFER",
+              "READ_WALLET",
+              "READ_HISTORY"
+            ]
+          },
+          "direction": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "SOURCE_TO_DESTINATION",
+              "DESTINATION_TO_SOURCE",
+              null
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "REPLAYED",
+              "DECLINED",
+              "REJECTED",
+              "BLOCKED",
+              "ROLLED_BACK",
+              "ERROR"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "explanation": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "available": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "transferred": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "startedOffsetMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "durationMs": {
+            "type": "number",
+            "format": "double"
+          },
+          "decidedOffsetMs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "httpStatus": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "requestId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "idempotencyKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transactionId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerEntry"
+            }
+          },
+          "request": {
+            "$ref": "#/components/schemas/SentRequest"
+          },
+          "response": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReceivedResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "amount",
+          "available",
+          "decidedOffsetMs",
+          "description",
+          "direction",
+          "durationMs",
+          "entries",
+          "explanation",
+          "httpStatus",
+          "idempotencyKey",
+          "outcome",
+          "reason",
+          "request",
+          "requestId",
+          "response",
+          "sequence",
+          "startedOffsetMs",
+          "transactionId",
+          "transferred"
+        ]
+      },
+      "SimulationConfig": {
+        "type": "object",
+        "properties": {
+          "startingBalance": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "requestCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "idempotency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "SHARED_KEY",
+              "SHARED_KEY_CHANGED_AMOUNT",
+              "UNIQUE_KEYS",
+              null
+            ]
+          },
+          "faultStage": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "AFTER_DEBIT",
+              "BEFORE_COMMIT",
+              null
+            ]
+          },
+          "retryAfterFailure": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "driftAmount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "amount",
+          "driftAmount",
+          "faultStage",
+          "idempotency",
+          "requestCount",
+          "retryAfterFailure",
+          "startingBalance"
+        ]
+      },
+      "SimulationPreview": {
+        "type": "object",
+        "properties": {
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "CONCURRENT_TRANSFERS",
+              "NORMAL_TRANSFER",
+              "INSUFFICIENT_BALANCE",
+              "DUPLICATE_REQUESTS",
+              "FAILED_TRANSACTION",
+              "UNAUTHORIZED_ACCESS",
+              "LEDGER_RECONCILIATION"
+            ]
+          },
+          "config": {
+            "$ref": "#/components/schemas/SimulationConfig"
+          },
+          "requestCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lanes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lane"
+            }
+          },
+          "totalRequested": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "wallets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedWallet"
+            }
+          },
+          "expected": {
+            "$ref": "#/components/schemas/ExpectedOutcome"
+          }
+        },
+        "required": [
+          "config",
+          "expected",
+          "lanes",
+          "requestCount",
+          "scenario",
+          "totalRequested",
+          "wallets"
+        ]
+      },
+      "SimulationRequest": {
+        "type": "object",
+        "properties": {
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "CONCURRENT_TRANSFERS",
+              "NORMAL_TRANSFER",
+              "INSUFFICIENT_BALANCE",
+              "DUPLICATE_REQUESTS",
+              "FAILED_TRANSACTION",
+              "UNAUTHORIZED_ACCESS",
+              "LEDGER_RECONCILIATION"
+            ]
+          },
+          "config": {
+            "$ref": "#/components/schemas/PartialSimulationConfig",
+            "description": "The settings to change. Everything else keeps the default of the scenario. Which settings a scenario has and how far they reach is part of the list of scenarios."
+          }
+        },
+        "required": [
+          "config",
+          "scenario"
+        ]
+      },
+      "SimulationRun": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "CONCURRENT_TRANSFERS",
+              "NORMAL_TRANSFER",
+              "INSUFFICIENT_BALANCE",
+              "DUPLICATE_REQUESTS",
+              "FAILED_TRANSACTION",
+              "UNAUTHORIZED_ACCESS",
+              "LEDGER_RECONCILIATION"
+            ]
+          },
+          "config": {
+            "$ref": "#/components/schemas/SimulationConfig"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RUNNING",
+              "PASSED",
+              "FAILED",
+              "INTERRUPTED"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "durationMs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "wallets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunWallet"
+            }
+          },
+          "expected": {
+            "$ref": "#/components/schemas/ExpectedOutcome"
+          },
+          "actual": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActualOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Check"
+            }
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SimulatedRequest"
+            }
+          },
+          "drift": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Drift"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "actual",
+          "checks",
+          "config",
+          "drift",
+          "durationMs",
+          "expected",
+          "finishedAt",
+          "id",
+          "number",
+          "requests",
+          "scenario",
+          "startedAt",
+          "status",
+          "wallets"
+        ]
+      },
+      "SimulationRunList": {
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SimulationRunSummary"
+            }
+          }
+        },
+        "required": [
+          "runs"
+        ]
+      },
+      "SimulationRunSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "CONCURRENT_TRANSFERS",
+              "NORMAL_TRANSFER",
+              "INSUFFICIENT_BALANCE",
+              "DUPLICATE_REQUESTS",
+              "FAILED_TRANSACTION",
+              "UNAUTHORIZED_ACCESS",
+              "LEDGER_RECONCILIATION"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "RUNNING",
+              "PASSED",
+              "FAILED",
+              "INTERRUPTED"
+            ]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requestCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "requestCount",
+          "scenario",
+          "startedAt",
+          "status"
+        ]
+      },
+      "SystemMetrics": {
+        "type": "object",
+        "properties": {
+          "collectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the application began to accept requests."
+          },
+          "uptimeSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "string"
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseMetrics"
+          },
+          "traffic": {
+            "$ref": "#/components/schemas/TrafficMetrics"
+          },
+          "connectionPool": {
+            "$ref": "#/components/schemas/ConnectionPoolMetrics"
+          },
+          "transactions": {
+            "$ref": "#/components/schemas/TransactionTotals",
+            "description": "Payment requests since the start."
+          },
+          "memory": {
+            "$ref": "#/components/schemas/MemoryMetrics"
+          }
+        },
+        "required": [
+          "collectedAt",
+          "connectionPool",
+          "database",
+          "memory",
+          "startedAt",
+          "traffic",
+          "transactions",
+          "uptimeSeconds",
+          "version"
+        ]
+      },
+      "TopUpRequest": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "format": "int64",
+            "example": 100000,
+            "maximum": 1000000000,
+            "minimum": 1
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "TrafficMetrics": {
+        "type": "object",
+        "properties": {
+          "windowSeconds": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requestsPerSecond": {
+            "type": "number",
+            "format": "double",
+            "description": "Average over the window, or over the time since the start while that is shorter."
+          },
+          "latencyMs": {
+            "$ref": "#/components/schemas/LatencyMetrics",
+            "description": "Null without requests."
+          },
+          "clientErrors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serverErrors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "injectedFaults": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serverErrorRate": {
+            "type": "number",
+            "format": "double",
+            "description": "Share of all requests, between 0 and 1."
+          },
+          "series": {
+            "type": "array",
+            "description": "The window in steps of five seconds, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/TrafficSample"
+            }
+          }
+        },
+        "required": [
+          "clientErrors",
+          "injectedFaults",
+          "latencyMs",
+          "requests",
+          "requestsPerSecond",
+          "series",
+          "serverErrorRate",
+          "serverErrors",
+          "windowSeconds"
+        ]
+      },
+      "TrafficSample": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the step."
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "serverErrors": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "at",
+          "requests",
+          "serverErrors"
+        ]
+      },
+      "Transaction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TOP_UP",
+              "TRANSFER"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "POSTED",
+              "DECLINED"
+            ]
+          },
+          "declineReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "INSUFFICIENT_FUNDS",
+              null
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "IDR"
+            ]
+          },
+          "debitAccount": {
+            "$ref": "#/components/schemas/AccountRef"
+          },
+          "creditAccount": {
+            "$ref": "#/components/schemas/AccountRef"
+          },
+          "availableBalance": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Balance of the debited wallet when the transfer was declined, otherwise null."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "description": "The request that created the transaction."
+          },
+          "origin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The simulation run that made the payment. Null if it was made by hand."
+          },
+          "correlationId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "Id of that simulation run."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "entries": {
+            "type": "array",
+            "description": "The debit first, then the credit. Empty if declined.",
+            "items": {
+              "$ref": "#/components/schemas/LedgerEntry"
+            }
+          }
+        },
+        "required": [
+          "amount",
+          "availableBalance",
+          "correlationId",
+          "createdAt",
+          "creditAccount",
+          "currency",
+          "debitAccount",
+          "declineReason",
+          "entries",
+          "id",
+          "note",
+          "origin",
+          "requestId",
+          "status",
+          "type"
+        ]
+      },
+      "TransactionPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Transaction"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ]
+      },
+      "TransactionTotals": {
+        "type": "object",
+        "properties": {
+          "posted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "declined": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "replayed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "keyConflicts": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rolledBack": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "declined",
+          "keyConflicts",
+          "posted",
+          "replayed",
+          "rolledBack"
+        ]
+      },
+      "TransferRequest": {
+        "type": "object",
+        "properties": {
+          "sourceWalletId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "destinationWalletId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64",
+            "example": 25000,
+            "maximum": 1000000000,
+            "minimum": 1
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Lunch",
+            "maxLength": 140,
+            "minLength": 0,
+            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u2028\\u2029]*$"
+          }
+        },
+        "required": [
+          "amount",
+          "destinationWalletId",
+          "sourceWalletId"
+        ]
+      },
+      "UserProfile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "DEMO",
+              "REGISTERED"
+            ]
+          }
+        },
+        "required": [
+          "displayName",
+          "email",
+          "id",
+          "kind"
+        ]
+      },
+      "Wallet": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "IDR"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "balance",
+          "createdAt",
+          "currency",
+          "id",
+          "name"
+        ]
+      },
+      "WalletList": {
+        "type": "object",
+        "properties": {
+          "wallets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wallet"
+            }
+          },
+          "totalBalance": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Sum of the listed balances, read at the same moment."
+          }
+        },
+        "required": [
+          "totalBalance",
+          "wallets"
+        ]
+      },
+      "WalletTransaction": {
+        "type": "object",
+        "properties": {
+          "transactionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TOP_UP",
+              "TRANSFER"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "POSTED",
+              "DECLINED"
+            ]
+          },
+          "declineReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "INSUFFICIENT_FUNDS",
+              null
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "IN",
+              "OUT"
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "counterparty": {
+            "type": "string",
+            "description": "Name of the other wallet, or of the funding source."
+          },
+          "balanceAfter": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Null if declined."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "amount",
+          "balanceAfter",
+          "counterparty",
+          "createdAt",
+          "declineReason",
+          "direction",
+          "note",
+          "status",
+          "transactionId",
+          "type"
+        ]
+      },
+      "WalletTransactionPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WalletTransaction"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalItems": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "size",
+          "totalItems",
+          "totalPages"
+        ]
+      }
+    },
+    "responses": {
+      "ACCESS_DENIED": {
+        "description": "`ACCESS_DENIED`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "ACCESS_DENIED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:access-denied",
+                  "title": "Access denied",
+                  "status": 403,
+                  "detail": "Access denied.",
+                  "instance": "/api/v1/...",
+                  "code": "ACCESS_DENIED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "BALANCE_LIMIT_EXCEEDED_OR_IDEMPOTENCY_KEY_REUSED": {
+        "description": "`BALANCE_LIMIT_EXCEEDED`, `IDEMPOTENCY_KEY_REUSED`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "BALANCE_LIMIT_EXCEEDED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:balance-limit-exceeded",
+                  "title": "Balance limit exceeded",
+                  "status": 422,
+                  "detail": "Balance limit exceeded.",
+                  "instance": "/api/v1/...",
+                  "code": "BALANCE_LIMIT_EXCEEDED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              },
+              "IDEMPOTENCY_KEY_REUSED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:idempotency-key-reused",
+                  "title": "Idempotency key reused",
+                  "status": 422,
+                  "detail": "Idempotency key reused.",
+                  "instance": "/api/v1/...",
+                  "code": "IDEMPOTENCY_KEY_REUSED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "EMAIL_ALREADY_REGISTERED": {
+        "description": "`EMAIL_ALREADY_REGISTERED`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "EMAIL_ALREADY_REGISTERED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:email-already-registered",
+                  "title": "Email already registered",
+                  "status": 409,
+                  "detail": "Email already registered.",
+                  "instance": "/api/v1/...",
+                  "code": "EMAIL_ALREADY_REGISTERED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "INVALID_CREDENTIALS": {
+        "description": "`INVALID_CREDENTIALS`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "INVALID_CREDENTIALS": {
+                "value": {
+                  "type": "urn:ledgerx:problem:invalid-credentials",
+                  "title": "Invalid credentials",
+                  "status": 401,
+                  "detail": "Invalid credentials.",
+                  "instance": "/api/v1/...",
+                  "code": "INVALID_CREDENTIALS",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "RATE_LIMITED": {
+        "description": "`RATE_LIMITED`",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
+          },
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "RATE_LIMITED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:rate-limited",
+                  "title": "Too many requests",
+                  "status": 429,
+                  "detail": "Too many requests.",
+                  "instance": "/api/v1/...",
+                  "code": "RATE_LIMITED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SANDBOX_BUSY": {
+        "description": "`SANDBOX_BUSY`",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
+          },
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "SANDBOX_BUSY": {
+                "value": {
+                  "type": "urn:ledgerx:problem:sandbox-busy",
+                  "title": "Sandbox busy",
+                  "status": 429,
+                  "detail": "Sandbox busy.",
+                  "instance": "/api/v1/...",
+                  "code": "SANDBOX_BUSY",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SESSION_EXPIRED": {
+        "description": "`SESSION_EXPIRED`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "SESSION_EXPIRED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:session-expired",
+                  "title": "Session expired",
+                  "status": 401,
+                  "detail": "Session expired.",
+                  "instance": "/api/v1/...",
+                  "code": "SESSION_EXPIRED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SIMULATION_IN_PROGRESS": {
+        "description": "`SIMULATION_IN_PROGRESS`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "SIMULATION_IN_PROGRESS": {
+                "value": {
+                  "type": "urn:ledgerx:problem:simulation-in-progress",
+                  "title": "Simulation in progress",
+                  "status": 409,
+                  "detail": "Simulation in progress.",
+                  "instance": "/api/v1/...",
+                  "code": "SIMULATION_IN_PROGRESS",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SIMULATION_NOT_FOUND": {
+        "description": "`SIMULATION_NOT_FOUND`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "SIMULATION_NOT_FOUND": {
+                "value": {
+                  "type": "urn:ledgerx:problem:simulation-not-found",
+                  "title": "Simulation not found",
+                  "status": 404,
+                  "detail": "Simulation not found.",
+                  "instance": "/api/v1/...",
+                  "code": "SIMULATION_NOT_FOUND",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SIMULATION_WALLET": {
+        "description": "`SIMULATION_WALLET`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "SIMULATION_WALLET": {
+                "value": {
+                  "type": "urn:ledgerx:problem:simulation-wallet",
+                  "title": "Simulation wallet",
+                  "status": 409,
+                  "detail": "Simulation wallet.",
+                  "instance": "/api/v1/...",
+                  "code": "SIMULATION_WALLET",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "TEMPORARILY_UNAVAILABLE": {
+        "description": "`TEMPORARILY_UNAVAILABLE`",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
+          },
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "TEMPORARILY_UNAVAILABLE": {
+                "value": {
+                  "type": "urn:ledgerx:problem:temporarily-unavailable",
+                  "title": "Temporarily unavailable",
+                  "status": 503,
+                  "detail": "Temporarily unavailable.",
+                  "instance": "/api/v1/...",
+                  "code": "TEMPORARILY_UNAVAILABLE",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "TRANSACTION_NOT_FOUND": {
+        "description": "`TRANSACTION_NOT_FOUND`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "TRANSACTION_NOT_FOUND": {
+                "value": {
+                  "type": "urn:ledgerx:problem:transaction-not-found",
+                  "title": "Transaction not found",
+                  "status": 404,
+                  "detail": "Transaction not found.",
+                  "instance": "/api/v1/...",
+                  "code": "TRANSACTION_NOT_FOUND",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "UNAUTHENTICATED": {
+        "description": "`UNAUTHENTICATED`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "UNAUTHENTICATED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:unauthenticated",
+                  "title": "Authentication required",
+                  "status": 401,
+                  "detail": "Authentication required.",
+                  "instance": "/api/v1/...",
+                  "code": "UNAUTHENTICATED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "VALIDATION_FAILED": {
+        "description": "`VALIDATION_FAILED`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "VALIDATION_FAILED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:validation-failed",
+                  "title": "Validation failed",
+                  "status": 400,
+                  "detail": "Validation failed.",
+                  "instance": "/api/v1/...",
+                  "code": "VALIDATION_FAILED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "VALIDATION_FAILED_OR_MALFORMED_REQUEST": {
+        "description": "`VALIDATION_FAILED`, `MALFORMED_REQUEST`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "VALIDATION_FAILED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:validation-failed",
+                  "title": "Validation failed",
+                  "status": 400,
+                  "detail": "Validation failed.",
+                  "instance": "/api/v1/...",
+                  "code": "VALIDATION_FAILED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              },
+              "MALFORMED_REQUEST": {
+                "value": {
+                  "type": "urn:ledgerx:problem:malformed-request",
+                  "title": "Malformed request",
+                  "status": 400,
+                  "detail": "Malformed request.",
+                  "instance": "/api/v1/...",
+                  "code": "MALFORMED_REQUEST",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "VALIDATION_FAILED_OR_MALFORMED_REQUEST_OR_IDEMPOTENCY_KEY_REQUIRED": {
+        "description": "`VALIDATION_FAILED`, `MALFORMED_REQUEST`, `IDEMPOTENCY_KEY_REQUIRED`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "VALIDATION_FAILED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:validation-failed",
+                  "title": "Validation failed",
+                  "status": 400,
+                  "detail": "Validation failed.",
+                  "instance": "/api/v1/...",
+                  "code": "VALIDATION_FAILED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              },
+              "MALFORMED_REQUEST": {
+                "value": {
+                  "type": "urn:ledgerx:problem:malformed-request",
+                  "title": "Malformed request",
+                  "status": 400,
+                  "detail": "Malformed request.",
+                  "instance": "/api/v1/...",
+                  "code": "MALFORMED_REQUEST",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              },
+              "IDEMPOTENCY_KEY_REQUIRED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:idempotency-key-required",
+                  "title": "Idempotency key required",
+                  "status": 400,
+                  "detail": "Idempotency key required.",
+                  "instance": "/api/v1/...",
+                  "code": "IDEMPOTENCY_KEY_REQUIRED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "VALIDATION_FAILED_OR_MALFORMED_REQUEST_OR_IDEMPOTENCY_KEY_REQUIRED_OR_SAME_WALLET_TRANSFER": {
+        "description": "`VALIDATION_FAILED`, `MALFORMED_REQUEST`, `IDEMPOTENCY_KEY_REQUIRED`, `SAME_WALLET_TRANSFER`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "VALIDATION_FAILED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:validation-failed",
+                  "title": "Validation failed",
+                  "status": 400,
+                  "detail": "Validation failed.",
+                  "instance": "/api/v1/...",
+                  "code": "VALIDATION_FAILED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              },
+              "MALFORMED_REQUEST": {
+                "value": {
+                  "type": "urn:ledgerx:problem:malformed-request",
+                  "title": "Malformed request",
+                  "status": 400,
+                  "detail": "Malformed request.",
+                  "instance": "/api/v1/...",
+                  "code": "MALFORMED_REQUEST",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              },
+              "IDEMPOTENCY_KEY_REQUIRED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:idempotency-key-required",
+                  "title": "Idempotency key required",
+                  "status": 400,
+                  "detail": "Idempotency key required.",
+                  "instance": "/api/v1/...",
+                  "code": "IDEMPOTENCY_KEY_REQUIRED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              },
+              "SAME_WALLET_TRANSFER": {
+                "value": {
+                  "type": "urn:ledgerx:problem:same-wallet-transfer",
+                  "title": "Source and destination are the same wallet",
+                  "status": 400,
+                  "detail": "Source and destination are the same wallet.",
+                  "instance": "/api/v1/...",
+                  "code": "SAME_WALLET_TRANSFER",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "WALLET_NAME_TAKEN_OR_WALLET_LIMIT_REACHED": {
+        "description": "`WALLET_NAME_TAKEN`, `WALLET_LIMIT_REACHED`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "WALLET_NAME_TAKEN": {
+                "value": {
+                  "type": "urn:ledgerx:problem:wallet-name-taken",
+                  "title": "Wallet name already used",
+                  "status": 409,
+                  "detail": "Wallet name already used.",
+                  "instance": "/api/v1/...",
+                  "code": "WALLET_NAME_TAKEN",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              },
+              "WALLET_LIMIT_REACHED": {
+                "value": {
+                  "type": "urn:ledgerx:problem:wallet-limit-reached",
+                  "title": "Wallet limit reached",
+                  "status": 409,
+                  "detail": "Wallet limit reached.",
+                  "instance": "/api/v1/...",
+                  "code": "WALLET_LIMIT_REACHED",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      },
+      "WALLET_NOT_FOUND": {
+        "description": "`WALLET_NOT_FOUND`",
+        "headers": {
+          "X-Request-Id": {
+            "$ref": "#/components/headers/X-Request-Id"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "examples": {
+              "WALLET_NOT_FOUND": {
+                "value": {
+                  "type": "urn:ledgerx:problem:wallet-not-found",
+                  "title": "Wallet not found",
+                  "status": 404,
+                  "detail": "Wallet not found.",
+                  "instance": "/api/v1/...",
+                  "code": "WALLET_NOT_FOUND",
+                  "requestId": "req_4f1c9a2b7d3e"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "headers": {
+      "Retry-After": {
+        "description": "Seconds to wait before the next attempt.",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "format": "int32"
+        }
+      },
+      "X-Request-Id": {
+        "description": "Identifies this request in the log and in the ledger.",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "example": "req_4f1c9a2b7d3e"
+        }
+      }
+    },
+    "securitySchemes": {
+      "accessToken": {
+        "type": "http",
+        "description": "The `accessToken` of a session.",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
+}

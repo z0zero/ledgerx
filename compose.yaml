@@ -1,0 +1,105 @@
+# Local sandbox environment: docker compose up --build
+# The credentials below are defaults for a disposable local database that is not reachable from outside the Compose network.
+# Set your own in a .env file, see .env.example.
+name: ledgerx
+
+# Docker keeps logs forever unless it is told otherwise.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  database:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: ledgerx
+      POSTGRES_USER: ledgerx_owner
+      POSTGRES_PASSWORD: ${LEDGERX_DB_OWNER_PASSWORD:-local-sandbox-owner}
+      LEDGERX_DB_USER: ledgerx_app
+      LEDGERX_DB_PASSWORD: ${LEDGERX_DB_PASSWORD:-local-sandbox-app}
+    volumes:
+      - database:/var/lib/postgresql
+      - ./infra/postgres/01-runtime-role.sh:/docker-entrypoint-initdb.d/01-runtime-role.sh:ro
+    healthcheck:
+      # Over TCP: the temporary server that runs the bootstrap scripts listens on a socket only.
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=ledgerx_owner", "--dbname=ledgerx"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    cap_drop:
+      - ALL
+    cap_add:
+      # The image starts as root to prepare its data directory and then becomes the user postgres.
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging: *logging
+
+  backend:
+    build: ./backend
+    environment:
+      LEDGERX_DB_URL: jdbc:postgresql://database:5432/ledgerx
+      LEDGERX_DB_USER: ledgerx_app
+      LEDGERX_DB_PASSWORD: ${LEDGERX_DB_PASSWORD:-local-sandbox-app}
+      LEDGERX_DB_OWNER_USER: ledgerx_owner
+      LEDGERX_DB_OWNER_PASSWORD: ${LEDGERX_DB_OWNER_PASSWORD:-local-sandbox-owner}
+      LEDGERX_JWT_SECRET: ${LEDGERX_JWT_SECRET:-}
+      # Enables demo access, simulations, fault injection and reset. Everything uses virtual funds.
+      LEDGERX_SANDBOX_ENABLED: "true"
+      # The local environment is served over plain HTTP.
+      LEDGERX_COOKIE_SECURE: ${LEDGERX_COOKIE_SECURE:-false}
+    ports:
+      # Only for this machine. Other devices use the API through the web server, which keeps slow clients away from the backend.
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+      start_period: 10s
+    # The heap is a share of this. Without a limit it would be a share of all the memory of the machine.
+    mem_limit: 1g
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging: *logging
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "${LEDGERX_BIND_ADDRESS:-127.0.0.1}:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  database:

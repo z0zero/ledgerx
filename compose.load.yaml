@@ -1,0 +1,17 @@
+# Load test against the running application, see docs/testing.md:
+#   docker compose -f compose.yaml -f compose.load.yaml run --rm load
+services:
+  load:
+    image: grafana/k6:2.4.0
+    command: run /load/transfers.js
+    environment:
+      # Directly to the backend, because the web server limits what a single address can use.
+      LEDGERX_URL: http://backend:8080
+      RATE: ${RATE:-100}
+      DURATION: ${DURATION:-1m}
+      K6_NO_USAGE_REPORT: "true"
+    volumes:
+      - ./load:/load:ro
+    depends_on:
+      backend:
+        condition: service_healthy

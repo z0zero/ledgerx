@@ -1,0 +1,266 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+
+/*
+ * Every length in the interface is a multiple of the root font size and --ui-scale. The shell lowers the scale of the page
+ * while a side panel is docked next to it, so the content keeps its proportions instead of being squeezed.
+ */
+@property --ui-scale {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+/*
+ * 0 without a side panel, 1 while one is docked. The shell animates this one number and every length that makes room for the
+ * panel is calculated from it. Transitions of their own on nested elements would lag behind the page around them.
+ */
+@property --docked {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  color-scheme: dark;
+
+  --background: #07080f;
+  --foreground: #f5f6fc;
+  --muted-foreground: #c5c8d9;
+  --subtle-foreground: #a6abc0;
+
+  --card: #10121e;
+  --glow: #1b1d37;
+  --panel: #141724;
+  --field: #181b29;
+  --selected: #211f38;
+  --highlight: #25264c;
+
+  /*
+   * White button text needs a contrast of 4.5:1. The reference indigo #6d74fb only gives 3.8:1, this shade gives 4.6:1. There
+   * is no room for a lighter hover color, so hovering darkens the button (5.4:1).
+   */
+  --primary: #5d63f5;
+  --primary-hover: #5258e8;
+  --primary-foreground: #ffffff;
+  --indigo: #7b84fb;
+  --link: #a29dfc;
+
+  --success: #7ce9ad;
+  --warning: #fbbd45;
+  --danger: #ff8f8f;
+  --idle: #575d75;
+
+  /*
+   * The edge of a surface, and the more visible lines between rows and columns. Both are decoration. The lines are
+   * translucent, because panels are lighter than the page and need lighter lines.
+   */
+  --hairline: #252839;
+  --divider: rgb(181 185 204 / 32%);
+  /* The edge of a control has to be seen: at least 3:1 against every surface it is used on (WCAG 1.4.11). */
+  --field-border: #676d8a;
+
+  --sidebar: #080912;
+  --sidebar-border: #1f212e;
+}
+
+/* Phones, and larger devices that are used with a finger. */
+@custom-variant touch {
+  @media (width < 48rem), (pointer: coarse) {
+    @slot;
+  }
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  /* From this width on, a side panel fits next to the page. */
+  --breakpoint-dock: 75rem;
+
+  --spacing: calc(0.25rem * var(--ui-scale));
+
+  /*
+   * The frame around the page at 1440x1024: a sidebar of 253px, 38px above, 36px before and 24px after the page, 38px inside of
+   * cards and 26px inside of buttons. Next to a docked panel these are 210px, 36px, 20px, 20px, 26px and 16px.
+   */
+  --spacing-sidebar: calc(15.8125rem - 2.6875rem * var(--docked));
+  --spacing-page-top: calc(2.375rem - 0.125rem * var(--docked));
+  --spacing-page-start: calc(2.25rem - 1rem * var(--docked));
+  --spacing-page-end: calc(1.5rem - 0.25rem * var(--docked));
+  --spacing-card: calc(2.375rem - 0.75rem * var(--docked));
+  --spacing-button: calc(1.625rem - 0.625rem * var(--docked));
+  /*
+   * Section headings and rows start a little further in than cards, because the bar of a marked row reaches out that far. On
+   * phones they are in line with everything else, and the bar reaches into the margin of the page.
+   */
+  --spacing-inset: calc(0.375rem * var(--ui-scale) * var(--inset, 1));
+  --spacing-panel: 30.125rem;
+  --spacing-dock: calc(30.125rem * var(--docked));
+  /* The smallest target for a finger. The root font size, and with it 2.75rem, is smaller than usual on tablets. */
+  --spacing-touch: max(2.75rem, 44px);
+  /* The widest a page gets. */
+  --container-page: 77.5rem;
+
+  /* The longest page title still fits on one line of a phone. */
+  --text-title: min(calc(2.625rem * var(--ui-scale)), 7.4vw);
+  --text-title--line-height: 1.15;
+  --text-kpi: calc(2.21875rem * var(--ui-scale));
+  --text-kpi--line-height: 1.2;
+  --text-panel-title: calc(2.0625rem * var(--ui-scale));
+  --text-panel-title--line-height: 1.2;
+  /* On very small phones it has to stay smaller than the title. */
+  --text-section: min(calc(2rem * var(--ui-scale)), 7vw);
+  --text-section--line-height: 1.2;
+  --text-brand: calc(1.9375rem * var(--ui-scale));
+  --text-brand--line-height: 1.2;
+  --text-lead: calc(1.5625rem * var(--ui-scale));
+  --text-lead--line-height: 1.3;
+  --text-subtitle: calc(1.375rem * var(--ui-scale));
+  --text-subtitle--line-height: 1.4;
+  /* Running text stays at 15px or more on phones, where the scale would make it smaller. */
+  --text-body: max(0.9375rem, calc(1.3125rem * var(--ui-scale)));
+  --text-body--line-height: 1.45;
+  --text-label: max(0.9375rem, calc(1.25rem * var(--ui-scale)));
+  --text-label--line-height: 1.45;
+  --text-small: max(0.9375rem, calc(1.15625rem * var(--ui-scale)));
+  --text-small--line-height: 1.45;
+  --text-overline: max(0.8125rem, calc(1rem * var(--ui-scale)));
+  --text-overline--line-height: 1.4;
+  --text-code: max(0.8125rem, calc(1rem * var(--ui-scale)));
+  --text-code--line-height: 1.6;
+
+  --radius-card: calc(1.125rem * var(--ui-scale));
+  --radius-control: calc(0.625rem * var(--ui-scale));
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-card: var(--card);
+  --color-glow: var(--glow);
+  --color-panel: var(--panel);
+  --color-field: var(--field);
+  --color-selected: var(--selected);
+  --color-highlight: var(--highlight);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-indigo: var(--indigo);
+  --color-link: var(--link);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-idle: var(--idle);
+  --color-border: var(--hairline);
+  --color-divider: var(--divider);
+  --color-input: var(--field-border);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-border: var(--sidebar-border);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    scrollbar-width: thin;
+  }
+
+  html {
+    /* 16px at 1440x1024, slightly smaller on laptops and slightly larger on big screens. */
+    font-size: clamp(87.5%, min(100vw / 90, 100vh / 64), 106.25%);
+    scrollbar-color: var(--divider) transparent;
+    /* Pages have the same width whether they are long enough to be scrolled or not. */
+    scrollbar-gutter: stable;
+  }
+
+  /* While a menu or a dialog keeps the page from scrolling, there is no missing scrollbar to make up for. */
+  body[data-scroll-locked] {
+    margin-right: 0 !important;
+  }
+
+  @media (width < 48rem) {
+    html {
+      font-size: 100%;
+      --ui-scale: 0.78;
+      --inset: 0;
+      /* Keeps what gets the focus out from under the bars at the top and at the bottom. */
+      scroll-padding-block: 5rem;
+    }
+  }
+
+  body {
+    @apply bg-background font-sans text-body text-foreground antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--indigo);
+    outline-offset: 2px;
+  }
+
+  /* The one of the browser is a bold cross in a color of its own. This is the one of all other buttons that clear something. */
+  ::-webkit-search-cancel-button {
+    appearance: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    background-color: var(--muted-foreground);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    cursor: pointer;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--primary) 55%, transparent);
+    color: var(--foreground);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      /* Not a short duration: that would delay every change of any property by a frame, also where nothing is animated. */
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+
+    /* Without any transition, nobody could tell where everything was before a panel docked. See use-steady-page.ts. */
+    .shell {
+      transition: --docked 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .shell {
+    transition: --docked 220ms ease-out;
+  }
+
+  @media (width >= 75rem) {
+    .shell:has(> [data-dock] > *) {
+      --docked: 1;
+    }
+
+    /* The panel goes on under the scrollbar and in the room that is kept for it. */
+    html:has(.shell > [data-dock] > *) {
+      background-color: var(--panel);
+    }
+
+    /* Everything but the panel gets smaller. */
+    .shell > :not([data-dock]) {
+      --ui-scale: calc(1 - 0.14 * var(--docked));
+    }
+  }
+}
