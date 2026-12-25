@@ -40,23 +40,25 @@ docker compose down --volumes --rmi local
 4. **Break something.** `Failed transaction` crashes a transfer after the money has left the first wallet.
    `Ledger reconciliation` with `Simulated tampering` changes a balance behind the back of the ledger and shows that the
    books give it away.
-5. **Ledger and System.** Every transfer appears with its debit and its credit. The metrics show what the simulations
-   did to latency and to the connection pool.
+5. **Ledger and System.** A posted transfer appears with one debit and one credit. A declined one stays in the journal
+   without entries, because no money moved. The metrics show what the simulations did to latency and to the connection
+   pool.
 
 Nothing in these results is scripted. Simulations send real HTTP requests to the public API, and a run fails when the
 observations differ from the prediction.
 
 ## What it guarantees
 
-| Guarantee                            | How                                                                                 | Where it is proven                     |
-| ------------------------------------ | ----------------------------------------------------------------------------------- | -------------------------------------- |
-| Balances never become negative       | The balance is checked while both accounts are locked. PostgreSQL has the same rule | `PostingEngineIT`, `LedgerIntegrityIT` |
-| Every posted transaction is balanced | One debit and one credit of the same amount, verified by a trigger at commit        | `LedgerIntegrityIT`                    |
-| The same money is never spent twice  | Row locks in a fixed order, which also rules out deadlocks                          | `PostingEngineIT`                      |
-| Duplicate requests move money once   | The idempotency key is claimed in the transaction that moves the money              | `IdempotencyIT`                        |
-| Failures leave nothing behind        | One database transaction per transfer                                               | `SimulationPaymentsIT`                 |
-| Users reach only their own data      | Whatever a request asks for is looked up in the workspace of the caller             | `WalletsIT`, `LedgerApiIT`             |
-| History cannot be rewritten          | Triggers reject changes, and the application role has no privilege to make them     | `LedgerIntegrityIT`                    |
+| Guarantee                                                      | How                                                                                 | Where it is proven                     |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------------- |
+| Balances never become negative                                 | The balance is checked while both accounts are locked. PostgreSQL has the same rule | `PostingEngineIT`, `LedgerIntegrityIT` |
+| Every posted transaction is balanced                           | One debit and one credit of the same amount, verified by a trigger at commit        | `LedgerIntegrityIT`                    |
+| Declined transfers move nothing                                | They are recorded with the reason and the available balance, but without entries    | `PostingEngineIT`                      |
+| The same money is never spent twice                            | Row locks, taken in a fixed order so that opposite transfers do not deadlock        | `PostingEngineIT`                      |
+| Requests with the same idempotency key move money at most once | The key is claimed in the transaction that moves the money                          | `IdempotencyIT`                        |
+| A crash halfway leaves nothing behind                          | One database transaction per transfer, which is rolled back as a whole              | `SimulationPaymentsIT`                 |
+| Users reach only their own data                                | Whatever a request asks for is looked up in the workspace of the caller             | `WalletsIT`, `LedgerApiIT`             |
+| The application cannot rewrite history                         | Triggers reject changes, and its database role has no privilege to make them        | `LedgerIntegrityIT`                    |
 
 The reasoning behind these mechanisms and what they cost is written down in the [decision records](docs/adr/README.md).
 
