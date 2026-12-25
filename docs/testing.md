@@ -86,22 +86,37 @@ tokens, and expects the playground to report every one of these defects.
 
 ### Load test
 
-A hundred transfers per second between the wallets of 20 demo users. Many of them ask for more than the wallet holds,
-and every tenth one is sent twice. The test fails if
+k6 starts a fixed number of iterations per second, whether or not the earlier ones have finished. An iteration sends one
+new transfer between the wallets of one of 20 demo users. Every tenth iteration then repeats its request with the same
+idempotency key. Many transfers ask for more than the wallet holds, and being declined is a correct answer to them. The
+test fails if
 
-- an answer says neither "completed" nor "declined", or a repeated transfer does not get the original answer,
+- an answer says neither "completed" nor "declined", or a repeated request does not get the original answer,
 - the books of a user are out of balance afterwards, or money has appeared or disappeared,
-- more than 5 % of the transfers take longer than 250 ms, or LedgerX cannot keep up.
+- 5 % of the requests or more take 250 ms or longer,
+- k6 has to drop iterations, because all of its 100 virtual users are still waiting for answers.
 
-| Transfers per second          | Duration | Median | 95 % below | 99 % below | Correct answers |
-| ----------------------------- | -------- | ------ | ---------- | ---------- | --------------- |
-| 100, the default              | 60 s     | 5 ms   | 8 ms       | 11 ms      | all of 6,600    |
-| 400                           | 20 s     | 4 ms   | 8 ms       | 15 ms      | all of 8,802    |
-| 1,500 requested, 810 answered | 15 s     | 112 ms | 255 ms     | 319 ms     | all of 12,648   |
+Measured on 23 December 2026 in a Linux container with 4 CPUs and 16 GB of memory:
 
-The last run asks for more than the machine can do, which k6 shares with LedgerX. It gets slower, but not wrong. The
-environment variables `RATE` and `DURATION` choose other values. k6 talks to the backend directly, because nginx limits
-what one address can use.
+| Target iterations per second | Duration | Completed iterations | Dropped iterations | Repeated requests | Answered requests | Median | 95 % below | 99 % below | Result                              |
+| ---------------------------- | -------- | -------------------- | ------------------ | ----------------- | ----------------- | ------ | ---------- | ---------- | ----------------------------------- |
+| 100, the default             | 60 s     | 6,000                | 0                  | 600               | 6,600             | 5 ms   | 8 ms       | 11 ms      | passed                              |
+| 400                          | 20 s     | 8,001                | 0                  | 801               | 8,802             | 4 ms   | 8 ms       | 15 ms      | passed                              |
+| 1,500                        | 15 s     | 11,498               | 11,002             | 1,150             | 12,648            | 112 ms | 255 ms     | 319 ms     | failed: latency, dropped iterations |
+
+How to read the table:
+
+- **Completed iterations** are new transfers that got an answer, completed or declined.
+- **Dropped iterations** were never started. No request was sent for them.
+- **Answered requests** are the new transfers and the repeated requests together. Latency is measured over all of them.
+- **Money movements** were not counted. k6 checks that every answer is either "completed" or "declined", but it does not
+  record how many were which. There cannot have been more movements than completed iterations, because a declined
+  transfer moves nothing, and neither does a repeated request.
+
+The last run asks for more than the machine can do, which k6 shares with LedgerX. It misses the limits for latency and
+for dropped iterations. All answers that were given were correct nevertheless, and all books were balanced afterwards.
+The environment variables `RATE`, the target iterations per second, and `DURATION` choose other values. k6 talks to the
+backend directly, because nginx limits what one address can use.
 
 As a counter-check, one balance was raised by Rp1 behind the back of LedgerX in the middle of a run. The test failed:
 PostgreSQL refused all further transfers of this wallet, and the reconciliation reported it.
