@@ -5,6 +5,11 @@ test("a first visit starts a demo session with funded wallets", async ({ page })
   await visit(page);
 
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+  await expect(
+    page.getByText(
+      "Simulate transfers with virtual funds and explore how LedgerX protects transaction integrity.",
+    ),
+  ).toBeVisible();
   await expect(valueOf(page, "Total wallet funds")).toContainText("Rp100.000");
   await expect(valueOf(page, "Total wallet funds")).toContainText("2 wallets");
   await expect(valueOf(page, "Ledger")).toContainText("Balanced");
