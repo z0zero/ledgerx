@@ -15,7 +15,7 @@ async function refusalsAmong(answers: APIResponse[]) {
     expect(answer.headers()).toMatchObject({
       ...HARDENED,
       "content-type": "application/problem+json",
-      "retry-after": "2",
+      "retry-after": expect.stringMatching(/^\d+$/),
       "x-request-id": problem.requestId,
     });
     expect(problem.code).toBe("RATE_LIMITED");
@@ -44,7 +44,10 @@ test("a flood of sign-ins is refused", async ({ request }) => {
     ),
   );
 
-  expect((await refusalsAmong(answers)).length).toBeGreaterThan(10);
+  // Only the web server asks for a wait of two seconds. On a slow computer the backend refuses some of the others as well,
+  // because it checks few passwords at a time.
+  const refused = await refusalsAmong(answers);
+  expect(refused.filter((answer) => answer.headers()["retry-after"] === "2").length).toBeGreaterThan(10);
 });
 
 test("more than two simulations at the same time are refused", async ({ request }) => {
