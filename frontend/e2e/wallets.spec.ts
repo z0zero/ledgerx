@@ -128,6 +128,61 @@ test("a transfer whose answer got lost does not move the money again later eithe
   await expect(page.getByRole("link", { name: /Wallet B/ })).toContainText("Rp40.000");
 });
 
+test("after a reload only the ledger knows a transfer whose answer got lost", async ({ page }) => {
+  await loseNextAnswer(page, "**/api/v1/transfers");
+  await visit(page, "/wallets");
+  const transfer = await sendTransfer(page, "25000");
+  await expect(transfer.getByRole("alert")).toContainText(
+    "After a reload or in another tab, check the ledger before you send it again.",
+  );
+
+  await page.reload();
+  await page.getByRole("button", { name: "Transfer", exact: true }).click();
+  await expect(transfer.getByRole("textbox", { name: "Amount" })).toHaveValue("");
+  await expect(transfer.getByRole("alert")).toBeHidden();
+  await page.keyboard.press("Escape");
+
+  // This is where the message sends people, and here is the answer.
+  await navigateTo(page, "Ledger");
+  const journal = page.getByRole("table", { name: "Journal" });
+  await expect(journal.getByRole("link", { name: "Transfer" })).toHaveCount(1);
+  await expect(journal).toContainText("Rp25.000");
+  await expect(journal).not.toContainText("not moved");
+
+  // The key is gone, so the same transfer is a new one. That is a limit of the design, see docs/architecture.md.
+  await navigateTo(page, "Wallets");
+  await sendTransfer(page, "25000");
+  await expect(transfer.getByText("Transfer completed")).toBeVisible();
+  await transfer.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("link", { name: /Wallet A/ })).toContainText("Rp50.000");
+});
+
+test("another tab does not know a top-up whose answer got lost, but the ledger does", async ({ page }) => {
+  await loseNextAnswer(page, "**/api/v1/wallets/*/top-ups");
+  await visit(page, "/wallets");
+  await page.getByRole("button", { name: "Add funds to Wallet A" }).click();
+  const funding = panel(page, "Add funds");
+  await funding.getByRole("textbox", { name: "Amount" }).fill("50000");
+  await funding.getByRole("button", { name: "Add funds" }).click();
+  await expect(funding.getByRole("alert")).toContainText(
+    "Trying again here is safe: they cannot be added twice. After a reload or in another tab, check the ledger before you add them again.",
+  );
+
+  const otherTab = await page.context().newPage();
+  await visit(otherTab, "/wallets");
+  await otherTab.getByRole("button", { name: "Add funds to Wallet A" }).click();
+  await expect(panel(otherTab, "Add funds").getByRole("textbox", { name: "Amount" })).toHaveValue("");
+  await otherTab.keyboard.press("Escape");
+  await navigateTo(otherTab, "Ledger");
+  await expect(otherTab.getByRole("table", { name: "Journal" })).toContainText("Rp50.000");
+
+  // The first tab still has the key.
+  await funding.getByRole("button", { name: "Try again" }).click();
+  await expect(funding.getByRole("heading", { name: "Already added" })).toBeVisible();
+  await funding.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("link", { name: /Wallet A/ })).toContainText("Rp150.000");
+});
+
 test("a transfer whose refusal got lost goes through once the wallet has enough money", async ({ page }) => {
   await loseNextAnswer(page, "**/api/v1/transfers");
   await visit(page, "/wallets");
