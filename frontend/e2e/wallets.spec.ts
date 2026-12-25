@@ -82,7 +82,9 @@ test("a transfer whose answer got lost can be sent again, and the money moves on
   await visit(page, "/wallets");
   const transfer = await sendTransfer(page, "25000");
 
-  await expect(transfer.getByRole("alert")).toContainText("the money cannot move twice");
+  await expect(transfer.getByRole("alert")).toContainText(
+    "Trying again here is safe: the money cannot move twice.",
+  );
   // The promise holds for this transfer, not for another one.
   await expect(transfer.getByRole("textbox", { name: "Amount" })).not.toBeEditable();
   await transfer.getByRole("button", { name: "Try again" }).click();

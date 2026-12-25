@@ -260,7 +260,9 @@ a second person. The rules that PostgreSQL enforces beyond keys are listed in
   the database until it is removed.
 - **The web application remembers payments without an answer only until it is loaded again.** The form opens with such a
   payment and offers to try it again with the same idempotency key, so the money cannot move twice. After a reload, and
-  in other tabs, only the history tells whether the money has moved.
+  in other tabs, the key is not known, and the same payment entered again is a new one. Only the ledger tells whether
+  the first one has moved money, and the message about the missing answer says so. A payment that still waits for a lock
+  appears there a few seconds later.
 - **Reconciliation reads the whole workspace.** That is fast for a sandbox. A real ledger would reconcile in closed
   periods.
 - **Visitors share one capacity.** The backend counts demo sessions, sign-ins and simulations of everybody together, and

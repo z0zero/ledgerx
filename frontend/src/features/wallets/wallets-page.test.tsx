@@ -376,7 +376,7 @@ it("offers a top-up without an answer again, but only for the same wallet", asyn
   expect(amount()).toHaveValue("50.000");
   expect(screen.getByRole("button", { name: "Rp100.000" })).toBeDisabled();
   expect(screen.getByRole("alert")).toHaveTextContent(
-    /^Your attempt from .* got no answer, so the funds may or may not have been added\. It is safe to try again: they cannot be added twice\.$/,
+    /^Your attempt from .* got no answer, so the funds may or may not have been added\. Trying again here is safe: they cannot be added twice\. After a reload or in another tab, check the ledger before you add them again\.$/,
   );
 
   await press("New amount");
@@ -468,7 +468,7 @@ describe("a transfer", () => {
     await fillIn("25000");
     await send();
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "It is safe to try again: the money cannot move twice.",
+      "Trying again here is safe: the money cannot move twice. After a reload or in another tab, check the ledger before you send it again.",
     );
 
     await userEvent.type(note(), "Rent");
@@ -591,7 +591,7 @@ describe("a transfer", () => {
 
     await press("Transfer");
     expect(screen.getByRole("alert")).toHaveTextContent(
-      /^Your attempt from .* got no answer, so this transfer may or may not have gone through\. It is safe to try again: the money cannot move twice\.$/,
+      /^Your attempt from .* got no answer, so this transfer may or may not have gone through\. Trying again here is safe: the money cannot move twice\. After a reload or in another tab, check the ledger before you send it again\.$/,
     );
     await userEvent.type(note(), " in March");
     expect([amount(), note()].map((field) => (field as HTMLInputElement).value)).toEqual(["25.000", "Rent"]);
@@ -808,7 +808,7 @@ describe("a transfer", () => {
   it.each<[string, Reply, string]>([
     ["was declined", overdraft, "Transfer declined"],
     ["had already gone through", json(posted, REPLAYED), "so no money moved this time"],
-    ["has no clear answer", noConnection(), "It is safe to try again: the money cannot move twice."],
+    ["has no clear answer", noConnection(), "Trying again here is safe: the money cannot move twice."],
   ])("that %s keeps the page, because somebody has to see that", async (_, reply, message) => {
     const held = heldBack(reply);
     const { address, leave } = await visit("/wallets", { [TRANSFER]: [noConnection(), held.reply] });
